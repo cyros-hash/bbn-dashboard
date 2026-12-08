@@ -1636,7 +1636,8 @@ var CSV = {
   bestand: "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=1296587739",
   stornos: "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=14074857",
   mgmt:    "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=237380344",
-  zielManuell: "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=1665593308"
+  zielManuell: "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=1665593308",
+  fixkosten: "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=240000024" // 24_fixkosten (seit 08.12.2026)
 };
 
 // ============================================================
@@ -1649,6 +1650,7 @@ var fcReal=[]; // Reale FC: Inventuren + Bestellungen
 var bestandDaten=[]; // Bestandsbericht (Sheet 18)
 var stornoDetails=[]; // Storno-Rohdaten mit Gründen (Sheet 15)
 var mgmtGehaelter=[]; // Management-Gehälter aus Sheet (22_management_gehaelter)
+var fixkostenSheet=[], fixkostenAusSheet=false; // Fixkosten aus Sheet (24_fixkosten), sonst Fallback FIXKOSTEN
 var zielManuell=[]; // Zielvereinbarung Jan — manuelle Einträge (23_zielvereinbarung_manuell)
 var abwesenheitTest=[]; // D3-Fenster aus Kalender-Automatik (25_abwesenheitstest, via abwesenheit_jan.gs)
 var fluktuation=[],fluktuationGeladen=false; // B2-Quelle: Google-Form-Antworten "Fluktuationstabelle"
@@ -1661,7 +1663,8 @@ var charts={}, simV={p:0,v:0,f:0,a:0}, aktQ="gestern";
 var ZIELE={fc:0.25,pa:0.22,cm:0.40,ebitda:0.10,bonWert:22,umsatzStd:75};
 
 // ============================================================
-// FIXKOSTEN (monatliche Durchschnittswerte aus BWA)
+// FIXKOSTEN — FALLBACK. Seit 08.12.2026 kommen die Fixkosten aus dem Sheet-Tab 24_fixkosten
+// (eine Zeile je Posten mit Gültig von/bis). Diese Werte gelten nur, wenn der Tab nicht lädt.
 // ============================================================
 var FIXKOSTEN = {
   // Personalkosten (nicht operativ, fix)
@@ -1738,25 +1741,67 @@ function getShiftOverhead(r){
   return{vorStd:vorStd,nachStd:nachStd,vorKosten:vorStd*stdLohn,nachKosten:nachStd*stdLohn,stdLohn:stdLohn,open:oz?oz.open:12,close:oz?oz.close:21};
 }
 
+// Kategorien im Tab 24_fixkosten (Spalte Kategorie)
+var FK_KATEGORIEN=["managementFee","miete","versicherung","werbeReise","sonstBetrieb","verwaltung","instandhaltung","abschreibung","energie","beratungFranchise"];
+// Posten einer Kategorie, die an einem Datum (ISO) gelten
+function getFixkostenPosten(kat, iso){
+  var d=new Date(iso+"T12:00:00");
+  return fixkostenSheet.filter(function(f){return f.kategorie===kat&&(!f.von||f.von<=d)&&(!f.bis||f.bis>=d);});
+}
+// Monatswert einer Kategorie an einem Datum (ISO)
+function getFixkostenMonat(kat, iso){
+  if(!fixkostenAusSheet) return FIXKOSTEN[kat]||0;
+  return getFixkostenPosten(kat,iso).reduce(function(s,f){return s+f.betrag;},0);
+}
+// Lightspeed-Gebührenquote an einem Datum (0, wenn nicht im Sheet → dann stecken die Gebühren im Fallback sonstBetrieb)
+function getLightspeedQuote(iso){
+  if(!fixkostenAusSheet) return 0;
+  var q=getFixkostenPosten("lightspeedQuote",iso);
+  return q.length?q[q.length-1].betrag:0;
+}
+
 function getFixkostenTage(von, bis) {
   var v = new Date(von+"T12:00:00"), b = new Date(bis+"T12:00:00");
   var tage = Math.round((b - v) / 86400000) + 1;
   if(isNaN(tage)||tage<=0) tage = 1; // Guard gegen NaN
   var pgDyn=getPersonalGemein(von,bis);
-  var r={
-    tage: tage,
-    personalGemein: pgDyn.total, // dynamisch aus Sheet + Ordio (war: FIXKOSTEN.personalGemein / 30 * tage)
-    managementFee:  FIXKOSTEN.managementFee  / 30 * tage,
-    miete:          FIXKOSTEN.miete          / 30 * tage,
-    versicherung:   FIXKOSTEN.versicherung   / 30 * tage,
-    werbeReise:     FIXKOSTEN.werbeReise     / 30 * tage,
-    sonstBetrieb:   FIXKOSTEN.sonstBetrieb   / 30 * tage,
-    verwaltung:     FIXKOSTEN.verwaltung     / 30 * tage,
-    instandhaltung: FIXKOSTEN.instandhaltung / 30 * tage,
-    abschreibung:   FIXKOSTEN.abschreibung   / 30 * tage
-  };
-  r.gesamt=r.personalGemein+r.managementFee+r.miete+r.versicherung+r.werbeReise+r.sonstBetrieb+r.verwaltung+r.instandhaltung+r.abschreibung;
+  var r={tage: tage, personalGemein: pgDyn.total}; // personalGemein dynamisch aus Sheet + Ordio
+  FK_KATEGORIEN.forEach(function(kat){
+    if(!fixkostenAusSheet){ r[kat]=(FIXKOSTEN[kat]||0)/30*tage; return; }
+    // Monatswert / 30 × Tage, je Posten nur für die Tage innerhalb Gültig von/bis
+    var sum=0;
+    fixkostenSheet.forEach(function(f){
+      if(f.kategorie!==kat) return;
+      var start=(f.von&&f.von>v)?f.von:v;
+      var end=(f.bis&&f.bis<b)?f.bis:b;
+      var ov=Math.round((end-start)/86400000)+1;
+      if(ov>0) sum+=f.betrag/30*ov;
+    });
+    r[kat]=sum;
+  });
+  // Lightspeed-Gebühren variabel: Quote × (LS Payments + Order Anywhere), alle Standorte
+  r.lightspeed=0;
+  if(fixkostenAusSheet){
+    lsPay.forEach(function(p){
+      if(p.datum>=von&&p.datum<=bis) r.lightspeed+=(p.lsPay+p.orderAnywhere)*getLightspeedQuote(p.datum);
+    });
+  }
+  r.gesamt=r.personalGemein+r.lightspeed;
+  FK_KATEGORIEN.forEach(function(kat){r.gesamt+=r[kat];});
   return r;
+}
+
+// Drilldown: Posten einer Kategorie mit Monatswert am Ende des Zeitraums
+function fkDrillHtml(kat, bis, mul){
+  var lst=fixkostenAusSheet?getFixkostenPosten(kat,bis):[];
+  var h="";
+  lst.forEach(function(f){
+    h+='<div class="drill-row"><span>'+f.posten+'</span><span>'+fmt(f.betrag)+'/Mo</span></div>';
+    if(f.notiz) h+='<div class="drill-row" style="color:#475569;font-size:10px"><span>'+f.notiz+'</span><span></span></div>';
+  });
+  h+='<div class="drill-row"><span>Netto/Mo</span><span>'+fmt(getFixkostenMonat(kat,bis))+(mul<1?" × 50%":"")+'</span></div>';
+  if(!fixkostenAusSheet) h+='<div class="drill-row" style="color:#475569;font-size:10px"><span>Fallback-Werte (Tab 24_fixkosten nicht geladen)</span><span></span></div>';
+  return h;
 }
 
 // ============================================================
@@ -2483,6 +2528,29 @@ async function ladeDaten(){
         console.log("✓ Management-Gehälter: "+mgmtGehaelter.length+" Einträge ("+MGMT_FROM_SHEET.join(", ")+")");
       }
     } catch(e){ console.warn("Management-Gehälter nicht geladen: "+e.message); mgmtGehaelter=[]; MGMT_FROM_SHEET=[]; }
+
+    // FIXKOSTEN (24_fixkosten) — Posten | Kategorie | Betrag_netto_Monat | Gueltig_von | Gueltig_bis | Quelle | Notiz
+    try {
+      var rFk=await fetch(CSV.fixkosten); var tFk=await rFk.text();
+      if(tFk&&tFk.trim().length>10&&!tFk.includes("DOCTYPE")){
+        var fkDat=function(s){
+          s=(s||"").trim(); if(!s) return null;
+          if(s.indexOf(".")>-1){var q=s.split(".");return new Date(parseInt(q[2]),parseInt(q[1])-1,parseInt(q[0]),12,0,0);}
+          return new Date(s+"T12:00:00");
+        };
+        fixkostenSheet=tFk.trim().split("\n").slice(1).map(function(l){
+          var v=pCSV(l);
+          var kat=(v[1]||"").trim();
+          var roh=(v[2]||"").trim();
+          var betrag=kat==="lightspeedQuote"
+            ? (roh.indexOf("%")>-1 ? pDE(roh)/100 : parseFloat(roh.replace(",","."))||0)
+            : pDE(roh);
+          return{posten:(v[0]||"").trim(),kategorie:kat,betrag:betrag,von:fkDat(v[3]),bis:fkDat(v[4]),vonStr:(v[3]||"").trim(),bisStr:(v[4]||"").trim(),quelle:(v[5]||"").trim(),notiz:(v[6]||"").trim()};
+        }).filter(function(f){return f.kategorie&&f.betrag!==0;});
+        fixkostenAusSheet=fixkostenSheet.length>0;
+        console.log("✓ Fixkosten: "+fixkostenSheet.length+" Posten aus 24_fixkosten");
+      }
+    } catch(e){ console.warn("Fixkosten nicht geladen (Fallback FIXKOSTEN): "+e.message); fixkostenSheet=[]; fixkostenAusSheet=false; }
 
     // ZIELVEREINBARUNG JAN — manuelle Einträge (Tab 23)
     try{
@@ -3397,7 +3465,7 @@ function renderOverview(){
   var cmPct=k.u>0?cm/k.u:0;
   var ebitda=cm-fkOv.gesamt-smKosten;
   var ebitdaPct=k.u>0?ebitda/k.u:0;
-  var mi=fkOv.miete,en=fkOv.versicherung,so=fkOv.werbeReise+fkOv.sonstBetrieb+fkOv.verwaltung+fkOv.instandhaltung+fkOv.abschreibung+fkOv.personalGemein+fkOv.managementFee;
+  var mi=fkOv.miete,en=fkOv.versicherung,so=fkOv.werbeReise+fkOv.sonstBetrieb+fkOv.energie+fkOv.beratungFranchise+fkOv.lightspeed+fkOv.verwaltung+fkOv.instandhaltung+fkOv.abschreibung+fkOv.personalGemein+fkOv.managementFee;
   // PA-Quote auf Ordio-gedeckte Tage beziehen (FIX 28.07.2026, siehe getPaBasis)
   var paBasisOv=(paReal&&!hatStundenfilter())?getPaBasis(pk,gefiltert):null;
   var paUOv=paBasisOv&&paBasisOv.umsatz>0?paBasisOv.umsatz:k.u;
@@ -3503,7 +3571,7 @@ function renderOverview(){
   var donutLDO=Math.max(ldoProvOv,0);
   var donutOpa=Math.max(pa,0);
   var donutPG=Math.max(fkOv.personalGemein+fkOv.managementFee+smKosten,0);
-  var donutRest=Math.max(fkOv.miete+fkOv.versicherung+fkOv.werbeReise+fkOv.sonstBetrieb+fkOv.verwaltung+fkOv.instandhaltung+fkOv.abschreibung,0);
+  var donutRest=Math.max(fkOv.energie+fkOv.beratungFranchise+fkOv.lightspeed+fkOv.miete+fkOv.versicherung+fkOv.werbeReise+fkOv.sonstBetrieb+fkOv.verwaltung+fkOv.instandhaltung+fkOv.abschreibung,0);
   var donutEBITDA=Math.max(k.u-donutFC-donutLDO-donutOpa-donutPG-donutRest,0);
   if(hatStundenfilter()&&k.u>0){
     var donutSumPre=donutFC+donutOpa;
@@ -5056,7 +5124,7 @@ function renderGuV(){
   var cm=rohertrag-pa;
   var cmPct=k.u>0?cm/k.u:0;
   // EBITDA = CM minus alle Fixkosten (prorated)
-  var ebitda=cm-fk.personalGemein-fk.managementFee-smKosten-fk.miete-fk.versicherung-fk.werbeReise-fk.sonstBetrieb-fk.verwaltung-fk.instandhaltung-fk.abschreibung;
+  var ebitda=cm-fk.gesamt-smKosten; // gesamt enthält alle Kategorien aus 24_fixkosten + Lightspeed variabel
   var ebitdaPct=k.u>0?ebitda/k.u:0;
 
   var bonWertData=getBonWert(von,bis,st);
@@ -5109,7 +5177,7 @@ function renderGuV(){
     var _fk=p.fkMul; // Fixkosten-Multiplikator (0.5 pro Standort, 1 gesamt)
     var _sm=p.sm;
     var fkPG=fk.personalGemein*_fk+fk.managementFee*_fk+_sm;
-    var fkBetr=fk.miete*_fk+fk.versicherung*_fk+fk.werbeReise*_fk+fk.sonstBetrieb*_fk+fk.verwaltung*_fk+fk.instandhaltung*_fk+fk.abschreibung*_fk;
+    var fkBetr=(fk.energie+fk.beratungFranchise+fk.lightspeed)*_fk+fk.miete*_fk+fk.versicherung*_fk+fk.werbeReise*_fk+fk.sonstBetrieb*_fk+fk.verwaltung*_fk+fk.instandhaltung*_fk+fk.abschreibung*_fk;
     var fkGes=fkPG+fkBetr;
     var gR=function(label,val,col,drillId){
       return'<div class="guv-row"'+(drillId?' onclick="drill(\''+drillId+'\')"':' style="cursor:default"')+'><span style="color:#94a3b8">'+label+(drillId?' ↓':'')+'</span><span style="color:'+col+'">'+val+'</span></div>';
@@ -5178,31 +5246,37 @@ function renderGuV(){
       // Miete
       +gR("— Miete & Leasing","- "+fmt(fk.miete*_fk),"#ef4444","d-guv-"+id+"-miete")
       +'<div id="d-guv-'+id+'-miete" class="drill-panel">'
-        +dR("Mieten & Pachten","€ 9.971/Mo")
-        +dR("Nebenkosten","€ 1.764/Mo")
-        +dR("Einrichtungen","€ 1.662/Mo")
-        +dR("Mietleasing","€ 42/Mo")
-        +'<div class="drill-row" style="color:#475569;font-size:10px"><span>− Savory Stories</span><span>− € 4.428/Mo</span></div>'
-        +dR("Netto/Mo",fmt(FIXKOSTEN.miete)+(p.fkMul<1?" × 50%":""))
+        +fkDrillHtml("miete",bis,p.fkMul)
       +'</div>'
 
       // Sonstige Betriebskosten
       +gR("— Sonstige Betriebskosten","- "+fmt(fk.sonstBetrieb*_fk),"#ef4444","d-guv-"+id+"-sonst")
       +'<div id="d-guv-'+id+'-sonst" class="drill-panel">'
-        +dR("Fremdleistungen","€ 6.057/Mo")
-        +dR("Lizenzen & Konzessionen","€ 1.594/Mo")
-        +dR("Küchenutensilien","€ 774/Mo")
-        +dR("Lightspeed","€ 522/Mo")
-        +dR("Reinigung","€ 482/Mo")
-        +dR("Sonstiges","€ 1.634/Mo")
-        +dR("Netto/Mo",fmt(FIXKOSTEN.sonstBetrieb)+(p.fkMul<1?" × 50%":""))
+        +fkDrillHtml("sonstBetrieb",bis,p.fkMul)
       +'</div>'
 
       // Werbe & Reise
-      +gR("— Werbe- & Reisekosten","- "+fmt(fk.werbeReise*_fk),"#ef4444")
+      +gR("— Werbe- & Reisekosten","- "+fmt(fk.werbeReise*_fk),"#ef4444","d-guv-"+id+"-werbe")
+      +'<div id="d-guv-'+id+'-werbe" class="drill-panel">'+fkDrillHtml("werbeReise",bis,p.fkMul)+'</div>'
 
       // Verwaltung
-      +gR("— Verwaltungskosten","- "+fmt(fk.verwaltung*_fk),"#ef4444")
+      +gR("— Verwaltungskosten","- "+fmt(fk.verwaltung*_fk),"#ef4444","d-guv-"+id+"-verw")
+      +'<div id="d-guv-'+id+'-verw" class="drill-panel">'+fkDrillHtml("verwaltung",bis,p.fkMul)+'</div>'
+
+      // Beratungskosten Franchise (seit 08.12.2026)
+      +(fk.beratungFranchise>0?gR("— Beratungskosten Franchise","- "+fmt(fk.beratungFranchise*_fk),"#ef4444","d-guv-"+id+"-ber")
+        +'<div id="d-guv-'+id+'-ber" class="drill-panel">'+fkDrillHtml("beratungFranchise",bis,p.fkMul)+'</div>':"")
+
+      // Energie (seit 08.12.2026)
+      +(fk.energie>0?gR("— Energie","- "+fmt(fk.energie*_fk),"#ef4444","d-guv-"+id+"-energie")
+        +'<div id="d-guv-'+id+'-energie" class="drill-panel">'+fkDrillHtml("energie",bis,p.fkMul)+'</div>':"")
+
+      // Lightspeed-Gebühren (variabel, Quote × Kartenumsatz)
+      +(fk.lightspeed>0?gR("— Lightspeed-Gebühren (variabel)","- "+fmt(fk.lightspeed*_fk),"#ef4444","d-guv-"+id+"-ls")
+        +'<div id="d-guv-'+id+'-ls" class="drill-panel">'
+          +dR("Quote",fmtP2(getLightspeedQuote(bis))+" auf LS Payments + Order Anywhere")
+          +dR("Betrag Zeitraum",fmt(fk.lightspeed)+(p.fkMul<1?" × 50%":""))
+        +'</div>':"")
 
       // Instandhaltung
       +gR("— Instandhaltung & AFA","- "+fmt((fk.instandhaltung+fk.abschreibung)*_fk),"#ef4444")
@@ -8352,7 +8426,7 @@ function renderSimulator(){
   var paGemA=fkSim.personalGemein+fkSim.managementFee+smKostenSim;
   var mieteA=fkSim.miete+fkSim.versicherung;
   var werbeA=fkSim.werbeReise;
-  var sonstA=fkSim.sonstBetrieb+fkSim.verwaltung+fkSim.instandhaltung+fkSim.abschreibung;
+  var sonstA=fkSim.energie+fkSim.beratungFranchise+fkSim.lightspeed+fkSim.sonstBetrieb+fkSim.verwaltung+fkSim.instandhaltung+fkSim.abschreibung;
   var ebitdaA=cmA-paGemA-mieteA-werbeA-sonstA;
 
   // SIMULIERT (Nachher)
