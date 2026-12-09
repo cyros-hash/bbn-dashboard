@@ -1637,7 +1637,9 @@ var CSV = {
   stornos: "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=14074857",
   mgmt:    "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=237380344",
   zielManuell: "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=1665593308",
-  fixkosten: "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=240000024" // 24_fixkosten (seit 08.12.2026)
+  fixkosten: "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=240000024", // 24_fixkosten (seit 08.12.2026)
+  weKorr:  "https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=250000025", // 25_wareneinsatz_korrektur (seit 09.12.2026)
+  persKorr:"https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid=260000026"  // 26_personal_korrektur (seit 10.12.2026)
 };
 
 // ============================================================
@@ -1651,6 +1653,8 @@ var bestandDaten=[]; // Bestandsbericht (Sheet 18)
 var stornoDetails=[]; // Storno-Rohdaten mit Gründen (Sheet 15)
 var mgmtGehaelter=[]; // Management-Gehälter aus Sheet (22_management_gehaelter)
 var fixkostenSheet=[], fixkostenAusSheet=false; // Fixkosten aus Sheet (24_fixkosten), sonst Fallback FIXKOSTEN
+var weKorrRows=[]; // Ware nicht in Apicbase je Monat/Store (25_wareneinsatz_korrektur), siehe getWeKorr
+var persKorrRows=[], persKorrAktiv=false; // Personal-Korrektur je Monat (26_personal_korrektur), siehe persKorrFaktor
 var zielManuell=[]; // Zielvereinbarung Jan — manuelle Einträge (23_zielvereinbarung_manuell)
 var abwesenheitTest=[]; // D3-Fenster aus Kalender-Automatik (25_abwesenheitstest, via abwesenheit_jan.gs)
 var fluktuation=[],fluktuationGeladen=false; // B2-Quelle: Google-Form-Antworten "Fluktuationstabelle"
@@ -1899,19 +1903,28 @@ function invSonntage(von,bis,stName){
 }
 
 // Echte Food Cost aus Bestandsbericht (Ist-FC in Euro)
-// FC = Öffne + Zugänge - Schliesse (= Gesamtverbrauch)
-// Aufschlüsselung: Verkauft + Verschwendet + Unkontrolliert + Hergestellt + Umverlagert + Versandt
+// Verbrauch je Inventurperiode = Öffne + Waren erhalten + Erstellt in + Umverlagert eingehend
+//                                − Hergestellt aus − Umverlagert ausgehend − Schliesse
+//                              (= Verkauft + Verschwendet + Unkontrolliert + Versandt)
 //
-// Logik: FC-Quote = Gesamt-FC / Umsatz im Bestandszeitraum
-// Diese Quote gilt konstant für jeden Tag innerhalb des Zeitraums.
-// Rückgabe: quote (FC%), gesamt (absoluter FC im Bestandszeitraum),
-//           revBestand (Umsatz im Bestandszeitraum), plus Traceability-Aufschlüsselung
+// FIX 09.12.2026 (Kurosh, Schritt 1 Wareneinsatz):
+//  1) Eine Inventurperiode umfasst die Tage von ≤ Tag < bis. Die Inventur läuft am Sonntagabend,
+//     der Bis-Sonntag gehört also schon zur nächsten Periode. Vorher zählte der Umsatz beider
+//     Sonntage (8 statt 7 Tage) → Ist-Quote rund 3 Pp. zu niedrig.
+//  2) Eigenproduktion (Erstellt in / Hergestellt aus) und Umbuchungen zwischen den Stores
+//     heben sich auf. Vorher wurden nur die Zugänge gezählt → rund 0,4 Pp. zu hoch.
+//  3) Alle Perioden, die den Dashboard-Zeitraum berühren, zählen anteilig (nach Umsatz der
+//     überlappenden Tage). Tage ohne Inventur laufen auf Soll (Rezeptur). Vorher gab es Ist nur,
+//     wenn der Zeitraum an einem Inventur-Sonntag begann, Kalendermonate liefen fast immer auf Soll.
+// Rückgabe: quote (FC%), gesamt (FC € im Zeitraum), revBestand (Umsatz im Zeitraum),
+//           abdeckung (Umsatzanteil mit Inventur), plus Traceability-Aufschlüsselung
 function getRealFC(stFilter,vonOpt,bisOpt){
-  if(bestandDaten.length===0)return{hat:false,quote:0,gesamt:0,revBestand:0,verkauft:0,verschwendet:0,unkontrolliert:0,von:'',bis:'',tage:0};
+  if(bestandDaten.length===0)return{hat:false,quote:0,gesamt:0,revBestand:0,verkauft:0,verschwendet:0,unkontrolliert:0,von:'',bis:'',tage:0,abdeckung:0};
 
   // Dashboard-Zeitfilter lesen (optional überschreibbar, z.B. für Zielvereinbarungs-Monatsloop)
   var dashVon=vonOpt||document.getElementById("von").value;
   var dashBis=bisOpt||document.getElementById("bis").value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dashVon||'')||!/^\d{4}-\d{2}-\d{2}$/.test(dashBis||''))return{hat:false,quote:0,gesamt:0,revBestand:0,verkauft:0,verschwendet:0,unkontrolliert:0,von:'',bis:'',tage:0,abdeckung:0};
 
   // Alle einzigartigen Perioden (von/bis) für einen Standort
   function _getPeriodenKeys(stN){
@@ -1922,51 +1935,19 @@ function getRealFC(stFilter,vonOpt,bisOpt){
     });
     return Object.keys(keys).map(function(k){return keys[k];});
   }
-
-  // Montag-Inventuren der Vorwoche zuordnen (Sonntagsschicht endet nach Mitternacht → Bis = Montag).
-  // Bleibt auch nach Öffnung der Montage (05.10.2026) gültig: Inventur ist weiterhin sonntags.
-  function _normBis(isoDate){
-    var d=new Date(isoDate+'T12:00:00');
-    if(d.getDay()===1) d.setDate(d.getDate()-1);
-    return d.toISOString().slice(0,10);
-  }
-  // Passende Perioden: Von-Datum UND normalisiertes Bis-Datum müssen im Dashboard-Zeitraum liegen
-  function _passendePerioden(stN){
-    var alle=_getPeriodenKeys(stN);
-    var passend=alle.filter(function(p){
-      var nb=_normBis(p.bisISO);
-      return p.vonISO>=dashVon && nb>=dashVon && nb<=dashBis;
-    });
-    passend.sort(function(a,b){return a.bisISO<b.bisISO?-1:a.bisISO>b.bisISO?1:0;});
-    return passend;
-  }
-
-  // Fallback: neueste Periode
-  function _neueste(stN){
-    var alle=_getPeriodenKeys(stN);
-    if(!alle.length)return[];
-    alle.sort(function(a,b){return a.bisISO<b.bisISO?-1:a.bisISO>b.bisISO?1:0;});
-    return[alle[alle.length-1]];
-  }
-
-  // Umsatz aus "alle" für einen Standort im Bestandszeitraum
-  function _rev(vonRaw,bisRaw,stN){
-    var v=bestandDatISO(vonRaw),b=bestandDatISO(bisRaw);
-    if(!v||!b)return 0;
-    return alle.filter(function(r){
-      return r.datum>=v&&r.datum<=b&&(stN==='Alle'||r.st===stN);
-    }).reduce(function(s,r){return s+r.u;},0);
-  }
+  function _plus1(iso){var d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10);}
 
   function _calc(stN){
-    var perioden=_passendePerioden(stN);
-    if(!perioden.length) perioden=_neueste(stN);
-    if(!perioden.length)return{fc:0,verkauft:0,verschwendet:0,unkontrolliert:0,hergestellt:0,umverl:0,versandt:0,offen:0,waren:0,erstelltIn:0,umverlEin:0,schluss:0,von:'',bis:'',n:0,tage:0,rev:0,quote:0};
+    var leer={fc:0,verkauft:0,verschwendet:0,unkontrolliert:0,hergestellt:0,umverl:0,versandt:0,offen:0,waren:0,erstelltIn:0,umverlEin:0,schluss:0,von:'',bis:'',n:0,tage:0,rev:0,quote:0,istFC:0,istRev:0,sollFC:0,sollRev:0,abdeckung:0};
+    // Tagesumsatz und Soll-FC des Standorts
+    var tagU={},tagF={};
+    alle.forEach(function(r){if(r.st===stN){tagU[r.datum]=(tagU[r.datum]||0)+r.u;tagF[r.datum]=(tagF[r.datum]||0)+r.f;}});
+    // Perioden, die den Zeitraum berühren (Tage von ≤ Tag < bis)
+    var perioden=_getPeriodenKeys(stN).filter(function(p){
+      return p.vonISO&&p.bisISO&&p.vonISO<p.bisISO&&p.vonISO<=dashBis&&p.bisISO>dashVon;
+    }).sort(function(a,b){return a.vonISO<b.vonISO?-1:a.vonISO>b.vonISO?1:0;});
 
-    var gesFC=0,gesVerkauft=0,gesVerschwendet=0,gesUnkontrolliert=0,gesHergestellt=0;
-    var gesUmverl=0,gesVersandt=0,gesOffen=0,gesWaren=0,gesErstelltIn=0,gesUmverlEin=0,gesSchluss=0;
-    var gesN=0,gesTage=0,gesRev=0;
-
+    var o=leer, gedeckt={};
     perioden.forEach(function(p){
       var rows=bestandDaten.filter(function(r){return r.standort===stN&&r.von===p.von&&r.bis===p.bis;});
       var s=function(field){return rows.reduce(function(sum,r){return sum+r[field];},0);};
@@ -1975,22 +1956,37 @@ function getRealFC(stFilter,vonOpt,bisOpt){
       var umverlAus=Math.abs(s('umverlAus')),versandt=Math.abs(s('versandt'));
       var verschwendet=Math.abs(s('verschwendet')),unkontrolliert=Math.abs(s('unkontrolliert'));
       var schluss=s('schluss');
-      var tage=tageDiff(p.von,p.bis);
-      var rev=_rev(p.von,p.bis,stN);
-
-      gesOffen+=offen; gesWaren+=waren; gesErstelltIn+=erstelltIn; gesUmverlEin+=umverlEin;
-      gesVerkauft+=verkauft; gesHergestellt+=hergestellt; gesUmverl+=umverlAus; gesVersandt+=versandt;
-      gesVerschwendet+=verschwendet; gesUnkontrolliert+=unkontrolliert; gesSchluss+=schluss;
-      gesN+=rows.length; gesTage+=tage; gesRev+=rev;
+      var verbrauch=offen+waren+erstelltIn+umverlEin-hergestellt-umverlAus-schluss;
+      // Umsatz der ganzen Periode und der Tage im Dashboard-Zeitraum
+      var revP=0,revUeb=0,tageUeb=0;
+      for(var d=p.vonISO;d<p.bisISO;d=_plus1(d)){
+        var u=tagU[d]||0; revP+=u;
+        if(d>=dashVon&&d<=dashBis&&!gedeckt[d]){revUeb+=u;tageUeb++;gedeckt[d]=1;}
+      }
+      var f=revP>0?revUeb/revP:0;
+      o.istFC+=verbrauch*f; o.istRev+=revUeb;
+      o.offen+=offen*f; o.waren+=waren*f; o.erstelltIn+=erstelltIn*f; o.umverlEin+=umverlEin*f; o.schluss+=schluss*f;
+      o.verkauft+=verkauft*f; o.hergestellt+=hergestellt*f; o.umverl+=umverlAus*f; o.versandt+=versandt*f;
+      o.verschwendet+=verschwendet*f; o.unkontrolliert+=unkontrolliert*f;
+      o.n+=rows.length; o.tage+=tageUeb;
     });
-
-    var fc=gesOffen+gesWaren+gesErstelltIn+gesUmverlEin-gesSchluss;
-    var vonD=perioden[0].von;
-    var bisD=perioden[perioden.length-1].bis;
-    return{fc:fc,verkauft:gesVerkauft,verschwendet:gesVerschwendet,unkontrolliert:gesUnkontrolliert,
-           hergestellt:gesHergestellt,umverl:gesUmverl,versandt:gesVersandt,
-           offen:gesOffen,waren:gesWaren,erstelltIn:gesErstelltIn,umverlEin:gesUmverlEin,schluss:gesSchluss,
-           von:vonD,bis:bisD,n:gesN,tage:gesTage||1,rev:gesRev,quote:gesRev>0?fc/gesRev:0};
+    // Tage im Zeitraum ohne Inventur → Soll (Rezeptur)
+    for(var d=dashVon;d<=dashBis;d=_plus1(d)){
+      if(gedeckt[d])continue;
+      o.sollFC+=tagF[d]||0; o.sollRev+=tagU[d]||0;
+    }
+    o.rev=o.istRev+o.sollRev;
+    o.fc=o.istFC+o.sollFC;
+    o.quote=o.rev>0?o.fc/o.rev:0;
+    o.abdeckung=o.rev>0?o.istRev/o.rev:0;
+    // Traceability (Verkauft/Verschwendet/Schwund) auf den ganzen Zeitraum hochrechnen
+    if(o.istRev>0&&o.rev>o.istRev){
+      var hf=o.rev/o.istRev;
+      ['verkauft','verschwendet','unkontrolliert','hergestellt','umverl','versandt'].forEach(function(k){o[k]*=hf;});
+    }
+    o.von=perioden.length?perioden[0].von:'';
+    o.bis=perioden.length?perioden[perioden.length-1].bis:'';
+    return o;
   }
   var md=_calc('Mehringdamm'),rs=_calc('Rosenthaler Straße');
   var ges,von,bis;
@@ -2002,22 +1998,138 @@ function getRealFC(stFilter,vonOpt,bisOpt){
          umverl:md.umverl+rs.umverl,versandt:md.versandt+rs.versandt,
          offen:md.offen+rs.offen,waren:md.waren+rs.waren,erstelltIn:md.erstelltIn+rs.erstelltIn,
          umverlEin:md.umverlEin+rs.umverlEin,schluss:md.schluss+rs.schluss,n:md.n+rs.n,
-         tage:Math.max(md.tage,rs.tage),rev:md.rev+rs.rev};
+         tage:Math.max(md.tage,rs.tage),rev:md.rev+rs.rev,istRev:md.istRev+rs.istRev};
     ges.quote=ges.rev>0?ges.fc/ges.rev:0;
-    von=md.von||rs.von;bis=md.bis>rs.bis?md.bis:rs.bis;
+    ges.abdeckung=ges.rev>0?ges.istRev/ges.rev:0;
+    von=(md.von&&rs.von)?(bestandDatISO(md.von)<=bestandDatISO(rs.von)?md.von:rs.von):(md.von||rs.von);
+    bis=(md.bis&&rs.bis)?(bestandDatISO(md.bis)>=bestandDatISO(rs.bis)?md.bis:rs.bis):(md.bis||rs.bis);
   }
   return{hat:ges.n>0,quote:ges.quote,gesamt:ges.fc,revBestand:ges.rev,
          verkauft:ges.verkauft,verschwendet:ges.verschwendet,
          unkontrolliert:ges.unkontrolliert,hergestellt:ges.hergestellt,umverl:ges.umverl,versandt:ges.versandt,
          offen:ges.offen,waren:ges.waren,schluss:ges.schluss,
-         md:md,rs:rs,von:von,bis:bis,tage:ges.tage||1};
+         md:md,rs:rs,von:von,bis:bis,tage:ges.tage||1,
+         abdeckung:ges.abdeckung||0,dashVon:dashVon,dashBis:dashBis};
 }
 
-// Prüft ob Dashboard-Zeitraum vollständig innerhalb Bestandsbericht liegt
+// Gibt es für den Dashboard-Zeitraum Ist-Werte aus dem Bestandsbericht?
+// FIX 09.12.2026: Für den Zeitraum, mit dem getRealFC gerechnet hat, reicht eine Inventur, die ihn berührt
+// (Tage ohne Inventur stecken als Soll in der Quote). Für andere Zeiträume (z.B. „gestern" im Briefing)
+// gilt weiter: der Zeitraum muss innerhalb der Inventurperioden liegen (Tage von ≤ Tag < bis).
 function istInBestandZeitraum(dashVon,dashBis,rfc){
   if(!rfc.hat)return false;
+  if(rfc.dashVon===dashVon&&rfc.dashBis===dashBis)return (rfc.abdeckung||0)>0;
   var bVon=bestandDatISO(rfc.von),bBis=bestandDatISO(rfc.bis);
-  return dashVon>=bVon&&dashBis<=bBis;
+  return dashVon>=bVon&&dashBis<bBis;
+}
+
+// Kurzlabel für Ist-Quellen mit Teilabdeckung (z.B. „Ist · 90 % Inventur, Rest Soll")
+function istAbdeckungText(rfc){
+  if(!rfc||!rfc.hat||!(rfc.abdeckung<0.995))return '';
+  return ' · '+Math.round(rfc.abdeckung*100)+' % mit Inventur, Rest Soll';
+}
+
+// ============================================================
+// WARE NICHT IN APICBASE (Tab 25_wareneinsatz_korrektur) — seit 09.12.2026
+// Korrektur = Moss-Rechnungen der Warenlieferanten − Apicbase-Wareneingang je Monat und Store.
+// Monat „abgeschlossen": Quote des Monats (Korrektur ÷ Lightspeed-Umsatz netto).
+// Monat offen, „vorläufig" oder nicht im Tab: Σ Korrektur ÷ Σ Umsatz der letzten 3 abgeschlossenen
+// Monate davor, je Store. Monate vor dem ersten Monat im Tab: keine Korrektur.
+// Die Quote wird auf den Tagesumsatz angewendet (Ganzer Monat = Korrektur_EUR aus dem Tab).
+// ============================================================
+var _weKorrCache={};
+function weKorrQuote(monat,stN){
+  var key=monat+'|'+stN;
+  if(_weKorrCache[key])return _weKorrCache[key];
+  var rows=weKorrRows.filter(function(r){return r.st===stN;});
+  var res={q:0,basis:'keine',monate:[]};
+  if(rows.length){
+    var erster=rows.reduce(function(m,r){return r.monat<m?r.monat:m;},'9999-99');
+    var eig=rows.filter(function(r){return r.monat===monat&&r.status==='abgeschlossen';})[0];
+    if(eig){res={q:eig.korr/eig.umsatz,basis:'Monat',monate:[monat]};}
+    else if(monat>=erster){
+      var ab=rows.filter(function(r){return r.status==='abgeschlossen'&&r.monat<monat;})
+        .sort(function(a,b){return a.monat<b.monat?1:-1;}).slice(0,3);
+      var sk=ab.reduce(function(s,r){return s+r.korr;},0),su=ab.reduce(function(s,r){return s+r.umsatz;},0);
+      if(su>0)res={q:sk/su,basis:'Ø',monate:ab.map(function(r){return r.monat;}).reverse()};
+    }
+  }
+  _weKorrCache[key]=res;
+  return res;
+}
+
+// ============================================================
+// PERSONAL-KORREKTUR (Tab 26_personal_korrektur) — seit 10.12.2026
+// Ordio liefert nur Stunden × Stundenlohn (Spalte F). In der Buchhaltung kommen dazu: Urlaub, Krankheit,
+// Feiertage, Zuschläge, Leute ohne Schichten (Zuschlag z) und die Lohnnebenkosten des Arbeitgebers (n).
+//   z = (SuSa-Bruttolöhne − Management-Brutto Tab 22 − Ordio-Brutto) ÷ Ordio-Brutto
+//   n = SuSa-Lohnnebenkosten ÷ SuSa-Bruttolöhne
+//   Personalkosten je Schicht = Ordio-Brutto × (1 + z) × (1 + n)
+// Monat „abgeschlossen": Werte des Monats. Sonst: Σ der letzten 3 abgeschlossenen Monate davor.
+// Monate vor dem ersten Monat im Tab: Σ der ersten 3 abgeschlossenen Monate. Ohne Tab: Ordio-Spalte H.
+// Gleiche Regel im Tagesbericht (tbPkFaktor_).
+// ============================================================
+var _persKorrCache={};
+function persKorrFaktor(monat){
+  if(_persKorrCache[monat])return _persKorrCache[monat];
+  var ab=persKorrRows.filter(function(r){return r.status==='abgeschlossen';})
+    .sort(function(a,b){return a.monat<b.monat?-1:1;});
+  var res=null;
+  if(ab.length){
+    var eig=ab.filter(function(r){return r.monat===monat;})[0], sel, basis;
+    if(eig){sel=[eig];basis='Monat';}
+    else if(monat<ab[0].monat){sel=ab.slice(0,3);basis='Ø erste';}
+    else{sel=ab.filter(function(r){return r.monat<monat;}).slice(-3);basis='Ø';}
+    var sB=0,sL=0,sG=0,sO=0;
+    sel.forEach(function(r){sB+=r.brutto;sL+=r.lnk;sG+=r.mgmt;sO+=r.basis;});
+    if(sO>0&&sB>0){
+      var z=(sB-sG-sO)/sO, n=sL/sB;
+      res={z:z,n:n,f:(1+z)*(1+n),basis:basis,monate:sel.map(function(r){return r.monat;})};
+    }
+  }
+  _persKorrCache[monat]=res;
+  return res;
+}
+// Kurzer Hinweis für die Personal-Kacheln: Ø-Faktor auf Ordio-Brutto im gewählten Zeitraum
+function persKorrHinweis(rows){
+  if(!persKorrAktiv||!rows||!rows.length)return '';
+  var b=0,k=0;rows.forEach(function(r){if(r.brutto>0){b+=r.brutto;k+=r.kosten;}});
+  return b>0?' · Ordio-Brutto ×'+(k/b).toFixed(2).replace('.',',')+' (Zuschläge + Lohnnebenkosten, Tab 26)':'';
+}
+// Ersetzt r.kosten (Ordio-Spalte H) durch Ordio-Brutto × Faktor des Monats. Ohne Tab 26 bleibt Spalte H.
+function wendePersKorrAn(){
+  _persKorrCache={};
+  persKorrAktiv=persKorrRows.length>0;
+  ordio.forEach(function(r){
+    var pf=persKorrAktiv&&r.brutto>0?persKorrFaktor(String(r.datum).slice(0,7)):null;
+    r.kosten=pf?r.brutto*pf.f:r.kostenOrdio;
+  });
+}
+function getWeKorr(von,bis,stFilter){
+  var out={eur:0,u:0,quote:0,md:{eur:0,u:0,quote:0},rs:{eur:0,u:0,quote:0},basis:{}};
+  alle.forEach(function(r){
+    if(r.datum<von||r.datum>bis||!datumPasstWT(r.datum))return;
+    var isMd=r.st==='Mehringdamm',isRs=r.st==='Rosenthaler Straße';
+    if(!isMd&&!isRs)return;
+    var m=r.datum.slice(0,7),w=weKorrQuote(m,r.st),o=isMd?out.md:out.rs;
+    o.eur+=r.u*w.q; o.u+=r.u;
+    if(!out.basis[m])out.basis[m]={};
+    out.basis[m][isMd?'md':'rs']=w;
+  });
+  [out.md,out.rs].forEach(function(o){o.quote=o.u>0?o.eur/o.u:0;});
+  if(stFilter==='Mehringdamm'){out.eur=out.md.eur;out.u=out.md.u;}
+  else if(stFilter==='Rosenthaler Straße'){out.eur=out.rs.eur;out.u=out.rs.u;}
+  else{out.eur=out.md.eur+out.rs.eur;out.u=out.md.u+out.rs.u;}
+  out.quote=out.u>0?out.eur/out.u:0;
+  var MN=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+  var mn=function(m){return MN[parseInt(m.slice(5,7),10)-1]||m;};
+  out.text=Object.keys(out.basis).sort().map(function(m){
+    var b=out.basis[m].md||out.basis[m].rs;
+    if(!b||b.basis==='keine')return mn(m)+': keine Korrektur';
+    if(b.basis==='Monat')return mn(m)+': Monatswert';
+    return mn(m)+': Ø '+mn(b.monate[0])+'–'+mn(b.monate[b.monate.length-1])+' (Monat offen)';
+  }).join(' · ');
+  return out;
 }
 
 // PA-Quoten-Basis: Umsatz nur über Tage MIT Ordio-Daten.
@@ -2353,7 +2465,8 @@ async function ladeDaten(){
     var r6=await fetch(CSV.ordio);var t6=await r6.text();
     ordio=t6.trim().split("\n").map(function(l){
       var v=pCSV(l);
-      return{datum:pDat(v[0]),standort:v[1]||"",mitarbeiter:v[2]||"",stunden:pStd(v[3]),kosten:pDE(v[7]),bereich:v[8]||"",startZeit:v[9]||"",endeZeit:v[10]||"",startStunde:parseInt(v[11])||0,endeStunde:parseInt(v[12])||23,shiftTags:v[13]||""};
+      // kosten = Ordio-Gesamtkosten (Spalte H); wird nach dem Laden von Tab 26 durch brutto × Faktor ersetzt (wendePersKorrAn)
+      return{datum:pDat(v[0]),standort:v[1]||"",mitarbeiter:v[2]||"",stunden:pStd(v[3]),brutto:pDE(v[5]),kostenOrdio:pDE(v[7]),kosten:pDE(v[7]),bereich:v[8]||"",startZeit:v[9]||"",endeZeit:v[10]||"",startStunde:parseInt(v[11])||0,endeStunde:parseInt(v[12])||23,shiftTags:v[13]||""};
     }).filter(function(r){return r.datum&&r.standort&&r.mitarbeiter;});
 
     // LS ARTIKEL (13_ls_artikel)
@@ -2551,6 +2664,47 @@ async function ladeDaten(){
         console.log("✓ Fixkosten: "+fixkostenSheet.length+" Posten aus 24_fixkosten");
       }
     } catch(e){ console.warn("Fixkosten nicht geladen (Fallback FIXKOSTEN): "+e.message); fixkostenSheet=[]; fixkostenAusSheet=false; }
+
+    // WARE NICHT IN APICBASE (25_wareneinsatz_korrektur) — Monat | Standort | … | Korrektur_EUR | Umsatz_LS_netto | … | Status
+    try {
+      var rWk=await fetch(CSV.weKorr); var tWk=await rWk.text();
+      weKorrRows=[]; _weKorrCache={};
+      if(tWk&&tWk.trim().length>10&&!tWk.includes("DOCTYPE")){
+        var lWk=tWk.trim().split("\n"), hWk=pCSV(lWk[0]).map(function(x){return (x||"").trim();});
+        var iM=hWk.indexOf("Monat"),iS=hWk.indexOf("Standort"),iK=hWk.indexOf("Korrektur_EUR"),iU=hWk.indexOf("Umsatz_LS_netto"),iSt=hWk.indexOf("Status");
+        if(iM>-1&&iS>-1&&iK>-1&&iU>-1&&iSt>-1){
+          weKorrRows=lWk.slice(1).map(function(l){
+            var v=pCSV(l), m=(v[iM]||"").trim(), s=(v[iS]||"").trim();
+            if(/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(m)){var q=m.split(".");m=q[2]+"-"+("0"+q[1]).slice(-2);}
+            m=m.slice(0,7);
+            if(/^rosenthaler/i.test(s))s="Rosenthaler Straße"; else if(/^mehringdamm/i.test(s))s="Mehringdamm";
+            return{monat:m,st:s,korr:pDE(v[iK]),umsatz:pDE(v[iU]),status:(v[iSt]||"").trim().toLowerCase()};
+          }).filter(function(r){return /^\d{4}-\d{2}$/.test(r.monat)&&(r.st==="Mehringdamm"||r.st==="Rosenthaler Straße")&&r.umsatz>0;});
+        }
+        console.log("✓ Ware nicht in Apicbase: "+weKorrRows.length+" Zeilen aus 25_wareneinsatz_korrektur");
+      }
+    } catch(e){ console.warn("Ware nicht in Apicbase nicht geladen (keine Korrektur): "+e.message); weKorrRows=[]; _weKorrCache={}; }
+
+    // PERSONAL-KORREKTUR (26_personal_korrektur) — Monat | SuSa_Bruttoloehne | SuSa_Lohnnebenkosten | MGMT_Brutto_Tab22 | Ordio_Brutto_Basis | … | Status
+    try {
+      var rPk=await fetch(CSV.persKorr); var tPk=await rPk.text();
+      persKorrRows=[]; _persKorrCache={};
+      if(tPk&&tPk.trim().length>10&&!tPk.includes("DOCTYPE")){
+        var lPk=tPk.trim().split("\n"), hPk=pCSV(lPk[0]).map(function(x){return (x||"").trim();});
+        var jM=hPk.indexOf("Monat"),jB=hPk.indexOf("SuSa_Bruttoloehne"),jL=hPk.indexOf("SuSa_Lohnnebenkosten"),
+            jG=hPk.indexOf("MGMT_Brutto_Tab22"),jO=hPk.indexOf("Ordio_Brutto_Basis"),jS=hPk.indexOf("Status");
+        if(jM>-1&&jB>-1&&jL>-1&&jG>-1&&jO>-1&&jS>-1){
+          persKorrRows=lPk.slice(1).map(function(l){
+            var v=pCSV(l), m=(v[jM]||"").trim();
+            if(/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(m)){var q=m.split(".");m=q[2]+"-"+("0"+q[1]).slice(-2);}
+            m=m.slice(0,7);
+            return{monat:m,brutto:pDE(v[jB]),lnk:pDE(v[jL]),mgmt:pDE(v[jG]),basis:pDE(v[jO]),status:(v[jS]||"").trim().toLowerCase()};
+          }).filter(function(r){return /^\d{4}-\d{2}$/.test(r.monat)&&r.brutto>0&&r.basis>0;});
+        }
+        console.log("✓ Personal-Korrektur: "+persKorrRows.length+" Monate aus 26_personal_korrektur");
+      }
+    } catch(e){ console.warn("Personal-Korrektur nicht geladen (Ordio-Spalte H): "+e.message); persKorrRows=[]; _persKorrCache={}; }
+    wendePersKorrAn();
 
     // ZIELVEREINBARUNG JAN — manuelle Einträge (Tab 23)
     try{
@@ -3442,7 +3596,9 @@ function renderOverview(){
   // über volle Kalendertage (Miete/Gehälter laufen auch am Montags-Ruhetag).
   // Vorher fehlten ~4-5 Tage × ~1.550€ ≈ 6-8 T€/Monat und EBITDA war geschönt.
 
-  var cm=k.u-k.f-ldoProvOv-pa;
+  // Ware nicht in Apicbase (Tab 25) — gehört zum Wareneinsatz, FIX 09.12.2026
+  var wkOv=getWeKorr(von,bis,st), korrOv=wkOv.quote*k.u;
+  var cm=k.u-k.f-korrOv-ldoProvOv-pa;
   var bonWertData=getBonWert(von,bis,st);
   var bonWertMd=getBonWert(von,bis,'Mehringdamm');
   var bonWertRs=getBonWert(von,bis,'Rosenthaler Straße');
@@ -3508,8 +3664,9 @@ function renderOverview(){
   // Per-Standort FC-Betrag: Ist wenn vorhanden, sonst Soll (gleiche Logik wie GuV)
   var fcMdAmt=hatIstFC&&rfc.md&&rfc.md.n>0?rfc.md.quote*km.u:km.f;
   var fcRsAmt=hatIstFC&&rfc.rs&&rfc.rs.n>0?rfc.rs.quote*kr.u:kr.f;
-  var cmpMd=pkMd.total>0&&km.u>0?(km.u-fcMdAmt-ldoProvMd-pkMd.total)/km.u:0;
-  var cmpRs=pkRs.total>0&&kr.u>0?(kr.u-fcRsAmt-ldoProvRs-pkRs.total)/kr.u:0;
+  var korrMd=wkOv.md.quote*km.u, korrRs=wkOv.rs.quote*kr.u;
+  var cmpMd=pkMd.total>0&&km.u>0?(km.u-fcMdAmt-korrMd-ldoProvMd-pkMd.total)/km.u:0;
+  var cmpRs=pkRs.total>0&&kr.u>0?(kr.u-fcRsAmt-korrRs-ldoProvRs-pkRs.total)/kr.u:0;
   var diffMd=kVorMd.u>0?((km.u-kVorMd.u)/kVorMd.u*100):null;
   var diffRs=kVorRs.u>0?((kr.u-kVorRs.u)/kVorRs.u*100):null;
 
@@ -3564,10 +3721,10 @@ function renderOverview(){
   var anzFcRsPct=hatIstFC&&rfc.rs&&rfc.rs.n>0?rfc.rs.quote:kr.fp;
   var fcAmt=hatIstFC?rfc.quote*k.u:k.f,paAmt=pa,profitAmt=Math.max(ebitda,0);
   // CM und EBITDA mit Ist-FC neu berechnen falls vorhanden
-  if(hatIstFC){cm=k.u-fcAmt-ldoProvOv-pa;cmPct=k.u>0?cm/k.u:0;ebitda=cm-fkOv.gesamt-smKosten;ebitdaPct=k.u>0?ebitda/k.u:0;}
+  if(hatIstFC){cm=k.u-fcAmt-korrOv-ldoProvOv-pa;cmPct=k.u>0?cm/k.u:0;ebitda=cm-fkOv.gesamt-smKosten;ebitdaPct=k.u>0?ebitda/k.u:0;}
   // VW FC-Diff jetzt berechnen (anzFcPct ist definiert)
   vwFcDiff=kVor.fp>0?((anzFcPct-kVor.fp)/kVor.fp*100):null;
-  var donutFC=Math.max(fcAmt,0);
+  var donutFC=Math.max(fcAmt+korrOv,0); // Wareneinsatz = Food Cost + Ware nicht in Apicbase
   var donutLDO=Math.max(ldoProvOv,0);
   var donutOpa=Math.max(pa,0);
   var donutPG=Math.max(fkOv.personalGemein+fkOv.managementFee+smKosten,0);
@@ -3690,6 +3847,7 @@ function renderOverview(){
     {l:"Umsatz/Stunde",mdV:uStdMd,rsV:uStdRs,mdS:fmt(uStdMd),rsS:fmt(uStdRs),gV:umsatzStd,gS:fmt(umsatzStd),ziel:ZIELE.umsatzStd,zS:"€"+ZIELE.umsatzStd,inv:false,higher:"more"},
     {l:"Ø Bon-Wert",mdV:bonWertMd.avg,rsV:bonWertRs.avg,mdS:fmtD(bonWertMd.avg),rsS:fmtD(bonWertRs.avg),gV:bonWertData.avg,gS:fmtD(bonWertData.avg),ziel:ZIELE.bonWert,zS:"€"+ZIELE.bonWert,inv:false,higher:"more"},
     {l:"Food Cost %",mdV:anzFcMdPct*100,rsV:anzFcRsPct*100,mdS:fmtP(anzFcMdPct)+" ("+fmt(anzFcMdPct*km.u)+")",rsS:fmtP(anzFcRsPct)+" ("+fmt(anzFcRsPct*kr.u)+")",gV:anzFcPct*100,gS:fmtP(anzFcPct)+" ("+fmt(fcAmt)+")",ziel:ZIELE.fc*100,zS:fmtP(ZIELE.fc),inv:true,higher:"less"},
+    {l:"Ware nicht in Apicbase",mdV:wkOv.md.quote*100,rsV:wkOv.rs.quote*100,mdS:fmtP(wkOv.md.quote)+" ("+fmt(korrMd)+")",rsS:fmtP(wkOv.rs.quote)+" ("+fmt(korrRs)+")",gV:wkOv.quote*100,gS:fmtP(wkOv.quote)+" ("+fmt(korrOv)+")",ziel:null,zS:"",inv:true,higher:"less"},
     {l:"FC Ist vs. Soll",mdV:fcSollIstMd*100,rsV:fcSollIstRs*100,mdS:(fcSollIstMd>=0?"+":"")+fmtP(fcSollIstMd),rsS:(fcSollIstRs>=0?"+":"")+fmtP(fcSollIstRs),gV:fcSollIstDiff*100,gS:(fcSollIstDiff>=0?"+":"")+fmtP(fcSollIstDiff),ziel:0,zS:"0%",inv:true,higher:"less",noBar:!hatIstFC,noBarText:"Kein Ist-FC"},
     {l:"Waste/Schwund",mdV:wastePctMd*100,rsV:wastePctRs*100,mdS:fmtP(wastePctMd)+" ("+fmt(wasteMdT)+")",rsS:fmtP(wastePctRs)+" ("+fmt(wasteRsT)+")",gV:wastePctGes*100,gS:fmtP(wastePctGes)+" ("+fmt(wasteGes)+")",ziel:2,zS:"2%",inv:true,higher:"less"},
     {l:"Waste-Erfassung",mdV:wasteKonsMd*100,rsV:wasteKonsRs*100,mdS:fmtP(wasteKonsMd)+" ("+wasteMdDays+"/"+bizDays+"d)",rsS:fmtP(wasteKonsRs)+" ("+wasteRsDays+"/"+bizDays+"d)",gV:wasteKonsGes*100,gS:fmtP(wasteKonsGes)+" ("+(wasteMdDays+wasteRsDays)+"/"+(bizDays*2)+"d)",ziel:90,zS:"90%",inv:false,higher:"more"},
@@ -3706,7 +3864,7 @@ function renderOverview(){
     <div class="alert">
       <b>Tages-Briefing${hatStundenfilter()?" ⏰ "+stundenLabel():""}:</b>
       Umsatz ${deltaU>=0?"+"+deltaU.toFixed(1):deltaU.toFixed(1)}% vs. ${vpLabel} ·
-      Food Cost ${fmtP(anzFcPct)} ${hatIstFC?"Ist (direkt)":"Soll (Ziel "+fmtP(ZIELE.fc)+")"} ·
+      Food Cost ${fmtP(anzFcPct)} ${hatIstFC?"Ist (direkt)":"Soll (Ziel "+fmtP(ZIELE.fc)+")"}${korrOv?" + "+fmtP(wkOv.quote)+" nicht in Apicbase":""} ·
       Personal ${fmtP(paPct)} ${paReal?"(Ordio Live)":"(Schätzung)"} ·
       Contribution Margin <b>${fmtP(cmPct)}</b>
       ${cmpMd>0&&cmpRs>0?" · Rosenthaler effizienter als Mehringdamm ("+fmtP(cmpRs)+" vs "+fmtP(cmpMd)+")":""}
@@ -3731,13 +3889,13 @@ function renderOverview(){
         <div class="kpi-label">🥩 Food Cost ${hatIstFC?'<span style="font-size:9px;background:#22c55e;color:#000;padding:1px 5px;border-radius:3px;margin-left:4px">Ist (direkt)</span>':'<span style="font-size:9px;background:#FF8000;color:#000;padding:1px 5px;border-radius:3px;margin-left:4px">Soll</span>'}</div>
         <div class="kpi-val" style="color:${anzFcPct>ZIELE.fc?'#ef4444':'#22c55e'}">${fmt(fcAmt)}</div>
         <div class="kpi-delta ${anzFcPct>ZIELE.fc?'delta-dn':'delta-up'}">${fmtP(anzFcPct)} vom Umsatz · Ziel ${fmtP(ZIELE.fc)}</div>
-        <div class="kpi-ai">${hatIstFC?'Ist-Daten aus Bestandsbericht '+rfc.von+' → '+rfc.bis+' ('+rfc.tage+'T) · Soll: '+fmtP(k.fp):'Soll (Rezeptur) — Zeitraum außerhalb Bestandsbericht'+(rfc.hat?' ('+rfc.von+' → '+rfc.bis+')':'')}</div>
+        <div class="kpi-ai">${hatIstFC?'Ist-Daten aus Bestandsbericht '+rfc.von+' → '+rfc.bis+' ('+rfc.tage+'T'+istAbdeckungText(rfc)+') · Soll: '+fmtP(k.fp):'Soll (Rezeptur) — Zeitraum außerhalb Bestandsbericht'+(rfc.hat?' ('+rfc.von+' → '+rfc.bis+')':'')}${korrOv?'<br>+ Ware nicht in Apicbase '+fmt(korrOv)+' ('+fmtP(wkOv.quote)+') → Wareneinsatz '+fmtP(anzFcPct+wkOv.quote):''}</div>
       </div>
       <div class="kpi-card" onclick="drill('d-ov-cm')">
         <div class="kpi-label">📈 Contribution Margin</div>
         <div class="kpi-val" style="color:${cmPct>=ZIELE.cm?'#22c55e':'#FF8000'}">${fmt(cm)}</div>
         <div class="kpi-delta ${cmPct>=ZIELE.cm?'delta-up':'delta-dn'}">${fmtP(cmPct)} · Ziel ${fmtP(ZIELE.cm)}</div>
-        <div class="kpi-ai">Nach FC + Personal. EBITDA ~${fmt(ebitda)} (${fmtP(ebitdaPct)})</div>
+        <div class="kpi-ai">Nach Wareneinsatz (inkl. Ware nicht in Apicbase) + Personal. EBITDA ~${fmt(ebitda)} (${fmtP(ebitdaPct)})</div>
       </div>
     </div>
 
@@ -3861,6 +4019,18 @@ function renderOverview(){
             <td style="text-align:right;color:#64748b;padding:6px 0 6px 8px">${fmtP2(ZIELE.fc)}</td>
           </tr>
           <tr style="border-bottom:1px solid #1e2d40">
+            <td style="color:#94a3b8;padding:6px 8px 6px 0" title="Moss-Rechnungen der Warenlieferanten minus Apicbase-Wareneingang (Tab 25). ${wkOv.text}">+ Ware nicht in Apicbase</td>
+            <td style="text-align:right;color:#e2e8f0;padding:6px 8px">${fmt(korrOv)}</td>
+            <td style="text-align:right;color:#e2e8f0;padding:6px 8px">${fmtP2(wkOv.quote)}</td>
+            <td style="text-align:right;padding:6px 0 6px 8px"></td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e2d40">
+            <td style="color:#f1f5f9;font-weight:600;padding:6px 8px 6px 0">= Wareneinsatz gesamt</td>
+            <td style="text-align:right;color:#e2e8f0;font-weight:600;padding:6px 8px">${fmt(fcAmt+korrOv)}</td>
+            <td style="text-align:right;color:#e2e8f0;font-weight:600;padding:6px 8px">${fmtP2(anzFcPct+wkOv.quote)}</td>
+            <td style="text-align:right;padding:6px 0 6px 8px"></td>
+          </tr>
+          <tr style="border-bottom:1px solid #1e2d40">
             <td style="color:#94a3b8;padding:6px 8px 6px 0">Soll (Rezeptur)</td>
             <td style="text-align:right;color:#94a3b8;padding:6px 8px">${fmt(k.f)}</td>
             <td style="text-align:right;color:#94a3b8;padding:6px 8px">${fmtP2(k.fp)}</td>
@@ -3952,7 +4122,7 @@ function renderOverview(){
         <div style="display:flex;align-items:center;gap:16px">
           <div style="position:relative;width:110px;height:110px;flex-shrink:0"><canvas id="c-ov-donut"></canvas></div>
           <div style="font-size:11px;flex:1">
-            ${[{l:"Food Cost",v:donutFC,c:"#ef4444"},{l:"LDO Provision",v:donutLDO,c:"#FF8000"},{l:"Operative Personal",v:donutOpa,c:"#E84393"},{l:"Personalgemeinkosten",v:donutPG,c:"#00EEFC"},{l:"Rest Gemeinkosten",v:donutRest,c:"#64748b"},{l:"EBITDA",v:donutEBITDA,c:"#22c55e"}].map(function(i){return'<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #1e2d40"><span style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:2px;background:'+i.c+';display:inline-block"></span><span style="color:#94a3b8">'+i.l+'</span></span><span style="color:#f1f5f9">'+fmtP(k.u>0?i.v/k.u:0)+'</span></div>';}).join("")}
+            ${[{l:"Wareneinsatz",v:donutFC,c:"#ef4444"},{l:"LDO Provision",v:donutLDO,c:"#FF8000"},{l:"Operative Personal",v:donutOpa,c:"#E84393"},{l:"Personalgemeinkosten",v:donutPG,c:"#00EEFC"},{l:"Rest Gemeinkosten",v:donutRest,c:"#64748b"},{l:"EBITDA",v:donutEBITDA,c:"#22c55e"}].map(function(i){return'<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #1e2d40"><span style="display:flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:2px;background:'+i.c+';display:inline-block"></span><span style="color:#94a3b8">'+i.l+'</span></span><span style="color:#f1f5f9">'+fmtP(k.u>0?i.v/k.u:0)+'</span></div>';}).join("")}
           </div>
         </div>
       </div>
@@ -4047,7 +4217,7 @@ function renderOverview(){
 
   dc("c-ov-donut");
   // donutFC etc. bereits oben definiert
-  charts["c-ov-donut"]=new Chart(document.getElementById("c-ov-donut"),{type:"doughnut",data:{labels:["Food Cost","LDO Provision","Operative Personal","Personalgemeinkosten","Rest Gemeinkosten","EBITDA"],datasets:[{data:[donutFC,donutLDO,donutOpa,donutPG,donutRest,donutEBITDA],backgroundColor:["#ef4444","#FF8000","#E84393","#00EEFC","#64748b","#22c55e"],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:"72%"}});
+  charts["c-ov-donut"]=new Chart(document.getElementById("c-ov-donut"),{type:"doughnut",data:{labels:["Wareneinsatz","LDO Provision","Operative Personal","Personalgemeinkosten","Rest Gemeinkosten","EBITDA"],datasets:[{data:[donutFC,donutLDO,donutOpa,donutPG,donutRest,donutEBITDA],backgroundColor:["#ef4444","#FF8000","#E84393","#00EEFC","#64748b","#22c55e"],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:"72%"}});
 
   // --- Umsatz-Trend Liniendiagramm ---
   (function(){
@@ -4220,7 +4390,7 @@ function renderOverview(){
     var wfGK=fkOv.gesamt+smKosten;
     var wfEBITDA=ebitda;
     // Wasserfall: transparente Basis + sichtbarer Balken
-    var labels=["Umsatz","Food Cost","LDO Prov.","Personal","= CM","Gemeinkosten","= EBITDA"];
+    var labels=["Umsatz","Wareneinsatz","LDO Prov.","Personal","= CM","Gemeinkosten","= EBITDA"];
     var bases=[0, wfCM+wfPA+wfLDO, wfCM+wfPA, wfCM, 0, Math.max(wfEBITDA,0), 0];
     var values=[wfUmsatz, wfFC, wfLDO, wfPA, wfCM, wfGK, Math.max(wfEBITDA,0)];
     var colors=["#22c55e","#ef4444","#FF8000","#E84393","#22c55e","#64748b",wfEBITDA>=0?"#22c55e":"#ef4444"];
@@ -5119,7 +5289,9 @@ function renderGuV(){
   var uFcPct=guvHatIst?uRfc.quote:k.fp;
   var uFcLabel=guvHatIst?"(Ist direkt)":"(Soll)";
   var uFcAmt=guvHatIst?uRfc.quote*k.u:k.f;
-  var rohertrag=k.u-uFcAmt-ldoProv;
+  // Ware nicht in Apicbase (Tab 25) — FIX 09.12.2026
+  var wkGuv=getWeKorr(von,bis,st), korrGuv=wkGuv.quote*k.u;
+  var rohertrag=k.u-uFcAmt-korrGuv-ldoProv;
   var smKosten=getSocialMediaKosten(von,bis,st); // Social Media → Personalgemeinkosten
   var cm=rohertrag-pa;
   var cmPct=k.u>0?cm/k.u:0;
@@ -5157,7 +5329,8 @@ function renderGuV(){
   var fcMdPct=km.u>0?fcMdAmt/km.u:0, fcRsPct=kr.u>0?fcRsAmt/kr.u:0;
 
   // Per-Standort CM
-  var rohMd=km.u-fcMdAmt-ldoMd, rohRs=kr.u-fcRsAmt-ldoRs;
+  var korrMdG=wkGuv.md.quote*km.u, korrRsG=wkGuv.rs.quote*kr.u;
+  var rohMd=km.u-fcMdAmt-korrMdG-ldoMd, rohRs=kr.u-fcRsAmt-korrRsG-ldoRs;
   var cmMd=rohMd-paMd, cmRs=rohRs-paRs;
   var cmMdPct=km.u>0?cmMd/km.u:0, cmRsPct=kr.u>0?cmRs/kr.u:0;
 
@@ -5198,6 +5371,14 @@ function renderGuV(){
         +dR("Betrag",fmt(p.fc))
         +dR("Ziel",fmtP(ZIELE.fc))
         +(p.fcP>ZIELE.fc?'<div class="ai-box">FC '+fmtP(p.fcP-ZIELE.fc)+' über Ziel. Überschuss: '+fmt((p.fcP-ZIELE.fc)*p.u)+'.</div>':'<div class="ai-box">FC im Zielbereich.</div>')
+      +'</div>'
+
+      // Ware nicht in Apicbase (Tab 25)
+      +gR("— Ware nicht in Apicbase ("+fmtP(p.u>0?p.korr/p.u:0)+")","- "+fmt(p.korr),"#ef4444","d-guv-"+id+"-korr")
+      +'<div id="d-guv-'+id+'-korr" class="drill-panel">'
+        +dR("Betrag",fmt(p.korr))
+        +dR("Wareneinsatz gesamt",fmt(p.fc+p.korr)+" ("+fmtP(p.u>0?(p.fc+p.korr)/p.u:0)+")")
+        +'<div class="ai-box">Lieferantenrechnungen in Moss minus Wareneingang in Apicbase (Tab 25_wareneinsatz_korrektur). '+(wkGuv.text||'')+'</div>'
       +'</div>'
 
       // Lieferando
@@ -5303,9 +5484,9 @@ function renderGuV(){
   document.getElementById("t-guv").innerHTML=`
     ${!paReal?'<div style="background:#78350f20;border:1px solid #92400e40;border-radius:6px;padding:8px 10px;font-size:11px;color:#E84393;margin-bottom:12px">⚠️ Operative Personalkosten sind Schätzwerte (33%). Für echte Zahlen Ordio-Daten laden.</div>':""}
     <div class="resp-3col guv-card-wrap" style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
-      ${guvCard({name:"Mehringdamm",emoji:"🔴",color:"#ef4444",u:km.u,fc:fcMdAmt,fcP:fcMdPct,pa:paMd,paP:paMdPct,ldo:ldoMd,ldoBrutto:ldoMdBrutto,roh:rohMd,cm:cmMd,cmP:cmMdPct,ebitda:ebitdaMd,ebitdaP:ebitdaMdPct,t:km.t,stunden:pkMd.stunden,sm:smMd,fkMul:0.5},"md")}
-      ${guvCard({name:"Rosenthaler",emoji:"🔵",color:"#00EEFC",u:kr.u,fc:fcRsAmt,fcP:fcRsPct,pa:paRs,paP:paRsPct,ldo:ldoRs,ldoBrutto:ldoRsBrutto,roh:rohRs,cm:cmRs,cmP:cmRsPct,ebitda:ebitdaRs,ebitdaP:ebitdaRsPct,t:kr.t,stunden:pkRs.stunden,sm:smRs,fkMul:0.5},"rs")}
-      ${guvCard({name:"Gesamt",emoji:"🟢",color:"#22c55e",u:k.u,fc:uFcAmt,fcP:uFcPct,pa:pa,paP:paPct,ldo:ldoProv,ldoBrutto:ldoUmsatz,roh:rohertrag,cm:cm,cmP:cmPct,ebitda:ebitda,ebitdaP:ebitdaPct,t:k.t,stunden:pk.stunden,sm:smKosten,fkMul:1},"ges")}
+      ${guvCard({name:"Mehringdamm",emoji:"🔴",color:"#ef4444",u:km.u,fc:fcMdAmt,fcP:fcMdPct,korr:korrMdG,pa:paMd,paP:paMdPct,ldo:ldoMd,ldoBrutto:ldoMdBrutto,roh:rohMd,cm:cmMd,cmP:cmMdPct,ebitda:ebitdaMd,ebitdaP:ebitdaMdPct,t:km.t,stunden:pkMd.stunden,sm:smMd,fkMul:0.5},"md")}
+      ${guvCard({name:"Rosenthaler",emoji:"🔵",color:"#00EEFC",u:kr.u,fc:fcRsAmt,fcP:fcRsPct,korr:korrRsG,pa:paRs,paP:paRsPct,ldo:ldoRs,ldoBrutto:ldoRsBrutto,roh:rohRs,cm:cmRs,cmP:cmRsPct,ebitda:ebitdaRs,ebitdaP:ebitdaRsPct,t:kr.t,stunden:pkRs.stunden,sm:smRs,fkMul:0.5},"rs")}
+      ${guvCard({name:"Gesamt",emoji:"🟢",color:"#22c55e",u:k.u,fc:uFcAmt,fcP:uFcPct,korr:korrGuv,pa:pa,paP:paPct,ldo:ldoProv,ldoBrutto:ldoUmsatz,roh:rohertrag,cm:cm,cmP:cmPct,ebitda:ebitda,ebitdaP:ebitdaPct,t:k.t,stunden:pk.stunden,sm:smKosten,fkMul:1},"ges")}
     </div>
 
     <!-- KPI-Ampel entfernt — jetzt in Übersicht integriert -->
@@ -5660,7 +5841,7 @@ function renderPersonal(){
         <div class="kpi-label">Personalkostenquote <span style="font-size:9px;color:#475569;font-weight:400">▾ Details</span></div>
         <div class="kpi-val" style="color:${paPct>ZIELE.pa?'#ef4444':'#22c55e'}">${fmtP(paPct)}</div>
         <div class="kpi-delta ${paPct>ZIELE.pa?'delta-dn':'delta-up'}">Ziel ${fmtP(ZIELE.pa)} · ${Math.round(pk.stunden)}h Gesamt</div>
-        <div class="kpi-ai">${pk.count} Schichten · ${maList.length} MA · Ø ${(pk.stunden/Math.max(tagKeys.length,1)).toFixed(1)}h/Tag${paBasisP&&!paBasisP.voll?' · ⚠️ Ordio deckt nur '+paBasisP.tageGedeckt+' von '+paBasisP.tageUmsatz+' Umsatz-Tagen':''}</div>
+        <div class="kpi-ai">${pk.count} Schichten · ${maList.length} MA · Ø ${(pk.stunden/Math.max(tagKeys.length,1)).toFixed(1)}h/Tag${paBasisP&&!paBasisP.voll?' · ⚠️ Ordio deckt nur '+paBasisP.tageGedeckt+' von '+paBasisP.tageUmsatz+' Umsatz-Tagen':''}${persKorrHinweis(pk.data)}</div>
       </div>
       <div class="kpi-card" onclick="drill('d-umsatz-std')" style="cursor:pointer">
         <div class="kpi-label">Umsatz / Personalstunde</div>
@@ -6191,6 +6372,7 @@ function renderFoodCost(){
   var rfcFC=getRealFC(st);
   var hatIstFC=istInBestandZeitraum(von,bis,rfcFC);
   var totalFC=hatIstFC?rfcFC.quote*k.u:k.f;
+  var wkFC=getWeKorr(von,bis,st), korrFC=wkFC.quote*k.u; // Ware nicht in Apicbase (Tab 25)
   var fcQuote=hatIstFC?rfcFC.quote:(k.u>0?k.f/k.u:0);
   var wareneinsatz=totalFC-totalWaste;
   var wasteQuote=k.u>0?totalWaste/k.u:0;
@@ -6400,7 +6582,7 @@ function renderFoodCost(){
         <div class="kpi-label">Food Cost gesamt ${hatIstFC?'<span style="font-size:9px;background:#22c55e;color:#000;padding:1px 5px;border-radius:3px;margin-left:4px">Ist (direkt)</span>':'<span class="badge bb">Apicbase Soll</span>'}</div>
         <div class="kpi-val" style="color:${fcQuote>0.25?'#ef4444':'#22c55e'}">${fmt(totalFC)}</div>
         <div class="kpi-delta ${fcQuote>0.25?'delta-dn':'delta-up'}">${fmtP(fcQuote)} vom Umsatz · Ziel ${fmtP(ZIELE.fc)}</div>
-        <div class="kpi-ai">${hatIstFC?'Ist-Daten aus Bestandsbericht '+rfcFC.von+' → '+rfcFC.bis+' · Soll: '+fmtP(k.u>0?k.f/k.u:0):'Soll (Rezeptur) · Wareneinsatz: '+fmt(wareneinsatz)+' · Waste: '+fmt(totalWaste)}</div>
+        <div class="kpi-ai">${hatIstFC?'Ist-Daten aus Bestandsbericht '+rfcFC.von+' → '+rfcFC.bis+istAbdeckungText(rfcFC)+' · Soll: '+fmtP(k.u>0?k.f/k.u:0):'Soll (Rezeptur) · Wareneinsatz: '+fmt(wareneinsatz)+' · Waste: '+fmt(totalWaste)}${korrFC?'<br>+ Ware nicht in Apicbase '+fmt(korrFC)+' ('+fmtP(wkFC.quote)+') → gesamt '+fmt(totalFC+korrFC)+' ('+fmtP(fcQuote+wkFC.quote)+')':''}</div>
       </div>
       <div class="kpi-card" onclick="drill('d-fc-we')">
         <div class="kpi-label">Wareneinsatz (netto)</div>
@@ -8418,8 +8600,9 @@ function renderSimulator(){
   // IST-Werte (Vorher)
   var uA=k.u;
   var fcA=hatIstSim?rfcSim.quote*k.u:k.f;
+  var korrQSim=getWeKorr(von,bis,st).quote, korrA=korrQSim*uA; // Ware nicht in Apicbase (Tab 25)
   var ldoProvA=ldoBaseProv;
-  var rohertraA=uA-fcA-ldoProvA;
+  var rohertraA=uA-fcA-korrA-ldoProvA;
   var paOpaA=paBase;
   var cmA=rohertraA-paOpaA;
   var smKostenSim=getSocialMediaKosten(von,bis,st);
@@ -8433,7 +8616,8 @@ function renderSimulator(){
   var uN=uA*(1+simV.p/100)*(1+simV.v/100);
   var fcN=uN*((fb+simV.f)/100);
   var ldoProvN=ldoBaseProv*(uN/Math.max(uA,1)); // LDO skaliert mit Umsatz
-  var rohertraN=uN-fcN-ldoProvN;
+  var korrN=korrQSim*uN;
+  var rohertraN=uN-fcN-korrN-ldoProvN;
   var paN=paReal?paBase*(1+simV.a/100):uN*((paBasePct+simV.a)/100);
   var cmN=rohertraN-paN;
   // Fixkosten bleiben gleich
@@ -8481,6 +8665,7 @@ function renderSimulator(){
         </div>
         ${simRow("Umsatz",uA,uN,false,false,false)}
         ${simRow("− Food Cost ("+fcLabel+" "+(fb+simV.f).toFixed(1)+"%)",fcA,fcN,true,false,false)}
+        ${korrA?simRow("− Ware nicht in Apicbase ("+(korrQSim*100).toFixed(1)+"%)",korrA,korrN,true,false,false):""}
         ${simRow("− Lieferando-Provision (20%)",ldoProvA,ldoProvN,true,false,false)}
         <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #1e2d40;font-size:12px;font-weight:600">
           <span style="color:#94a3b8;flex:1">= Rohertrag</span>
@@ -8999,6 +9184,8 @@ function buildTagesberichtContext() {
   ctx += "Food Cost: "+(brHatIst?"Ist (direkt) "+fmtP(brRfc.quote)+" (aus Bestandsbericht "+brRfc.von+"→"+brRfc.bis+")":"Soll "+fmtP(kG.fp)+(brRfc.hat?" — Zeitraum außerhalb Bestandsbericht ("+brRfc.von+"→"+brRfc.bis+")":""))+" (Ziel 25%)\n";
   ctx += "  Mehringdamm FC: "+(brHatIst?"Ist "+fmtP(brRfc.md.quote):"Soll "+fmtP(kGMd.fp))+"\n";
   ctx += "  Rosenthaler FC: "+(brHatIst?"Ist "+fmtP(brRfc.rs.quote):"Soll "+fmtP(kGRs.fp))+"\n";
+  var brWk=getWeKorr(brGesternISO,brGesternISO,"Alle Standorte");
+  if(brWk.eur) ctx += "Zusätzlich Ware nicht in Apicbase (Moss-Rechnungen minus Apicbase-Wareneingang): "+fmtP(brWk.quote)+" vom Umsatz ("+brWk.text+")\n";
   ctx += "Ø Bon-Wert: "+fmtD(bwG.avg)+" aus "+bwG.count+" Bons (Ziel €22)\n";
   ctx += "Lieferando Brutto: "+fmt(ldoBruttoG)+" ("+fmtP(ldoAnteilG)+" vom Umsatz)\n\n";
 
@@ -9312,7 +9499,8 @@ function generiereKIBericht() {
     Object.keys(fkOv).forEach(function(key){if(key!=="tage")fkOv[key]=fkOv[key]*bFk;});
     fkOv.tage=briefDataTage;
   }
-  var cm = k.u-k.f-ldoProv-pa;
+  var wkKI = getWeKorr(von,bis,st), korrKI = wkKI.quote*k.u; // Ware nicht in Apicbase (Tab 25)
+  var cm = k.u-k.f-korrKI-ldoProv-pa;
   var ebitda = cm-fkOv.gesamt-smKosten;
   var umsatzStd = pk.stunden>0?k.u/pk.stunden:0;
   var bonWertData = getBonWert(von,bis,st);
@@ -9380,6 +9568,7 @@ function generiereKIBericht() {
     if(kiRfc.hat) prompt += "- HINWEIS: Zeitraum liegt außerhalb Bestandsbericht ("+kiRfc.von+" → "+kiRfc.bis+"), daher Soll-Werte\n";
     prompt += "- Mehringdamm FC: "+fmtP(km.fp)+" | Rosenthaler FC: "+fmtP(kr.fp)+"\n";
   }
+  if(korrKI) prompt += "- Ware nicht in Apicbase (Moss-Rechnungen minus Apicbase-Wareneingang, Tab 25): "+fmt(korrKI)+" ("+fmtP(wkKI.quote)+") — gehört zum Wareneinsatz, ist im DB enthalten\n";
   prompt += "- Waste Mehringdamm: "+(wasteMd.length>0?fmt(wasteMdT)+" ("+wasteMd.length+" Positionen)":"NICHT ERFASST")+"\n";
   prompt += "- Waste Rosenthaler: "+(wasteRs.length>0?fmt(wasteRsT)+" ("+wasteRs.length+" Positionen)":"NICHT ERFASST")+"\n\n";
   prompt += "TRINKGELD & STORNOS:\n";
@@ -9584,6 +9773,8 @@ function buildAiContext() {
       ctx += "Verschwendung: MD " + fmt(rfc.md.verschwendet) + " | RS " + fmt(rfc.rs.verschwendet) + "\n";
       ctx += "Unkontrollierter Schwund: MD " + fmt(rfc.md.unkontrolliert) + " | RS " + fmt(rfc.rs.unkontrolliert) + "\n";
     }
+    var wkCtx = getWeKorr(von,bis,st);
+    if(wkCtx.eur) ctx += "Ware nicht in Apicbase (Moss-Rechnungen minus Apicbase-Wareneingang): " + fmtP(wkCtx.quote) + " vom Umsatz, MD " + fmtP(wkCtx.md.quote) + " | RS " + fmtP(wkCtx.rs.quote) + " (" + wkCtx.text + ")\n";
   } catch(e){}
   ctx += "\n";
 
@@ -9750,13 +9941,15 @@ function buildAiContext() {
   var briefFcAmt=briefHatIst?briefRfc.quote*kFilt.u:kFilt.f;
   var briefFcPct=briefHatIst?briefRfc.quote:kFilt.fp;
   var briefFcLabel=briefHatIst?"Ist":"Soll";
-  var rohertrag = kFilt.u - briefFcAmt - ldoProv;
+  var briefKorr=getWeKorr(von,bis,st).quote*kFilt.u; // Ware nicht in Apicbase (Tab 25)
+  var rohertrag = kFilt.u - briefFcAmt - briefKorr - ldoProv;
   var paK = ordioOp.length>0?ordioOp.reduce(function(s,r){return s+r.kosten;},0):kFilt.u*0.33;
   var cm = rohertrag - paK;
   var cmP = kFilt.u>0?cm/kFilt.u:0;
   ctx += "GuV-SCHNELLRECHNUNG:\n";
   ctx += "Nettoumsatz: " + fmt(kFilt.u) + "\n";
   ctx += "– Food Cost ("+briefFcLabel+"): " + fmt(briefFcAmt) + " (" + fmtP(briefFcPct) + ")\n";
+  if(briefKorr) ctx += "– Ware nicht in Apicbase: " + fmt(briefKorr) + " (" + fmtP(kFilt.u>0?briefKorr/kFilt.u:0) + ")\n";
   ctx += "– Lieferando-Provision: " + fmt(ldoProv) + "\n";
   ctx += "= Rohertrag: " + fmt(rohertrag) + " (" + fmtP(kFilt.u>0?rohertrag/kFilt.u:0) + ")\n";
   ctx += "– Personal: " + fmt(paK) + " (" + fmtP(kFilt.u>0?paK/kFilt.u:0) + ")\n";
