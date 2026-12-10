@@ -1918,117 +1918,6 @@ function invSonntage(von,bis,stName){
 //     wenn der Zeitraum an einem Inventur-Sonntag begann, Kalendermonate liefen fast immer auf Soll.
 // Rückgabe: quote (FC%), gesamt (FC € im Zeitraum), revBestand (Umsatz im Zeitraum),
 //           abdeckung (Umsatzanteil mit Inventur), plus Traceability-Aufschlüsselung
-// Alte Ist-FC-Rechnung (vor Schritt 1, 09.12.2026) — NUR für Jans Zielvereinbarung C1.
-// Kurosh 10.12.2026: Jans Ziele (Jul–Dez 2026) bleiben auf der Rechnung, mit der sie vereinbart wurden.
-// Bekannter Fehler: der Inventur-Sonntag zählt im Umsatz doppelt (Ist-FC rund 3 Punkte zu niedrig).
-// Alle anderen Ansichten nutzen getRealFC.
-function getRealFCAlt(stFilter,vonOpt,bisOpt){
-  if(bestandDaten.length===0)return{hat:false,quote:0,gesamt:0,revBestand:0,verkauft:0,verschwendet:0,unkontrolliert:0,von:'',bis:'',tage:0};
-
-  // Dashboard-Zeitfilter lesen (optional überschreibbar, z.B. für Zielvereinbarungs-Monatsloop)
-  var dashVon=vonOpt||document.getElementById("von").value;
-  var dashBis=bisOpt||document.getElementById("bis").value;
-
-  // Alle einzigartigen Perioden (von/bis) für einen Standort
-  function _getPeriodenKeys(stN){
-    var keys={};
-    bestandDaten.filter(function(r){return r.standort===stN;}).forEach(function(r){
-      var k=r.von+'|'+r.bis;
-      if(!keys[k]) keys[k]={von:r.von,bis:r.bis,vonISO:bestandDatISO(r.von),bisISO:bestandDatISO(r.bis)};
-    });
-    return Object.keys(keys).map(function(k){return keys[k];});
-  }
-
-  // Montag-Inventuren der Vorwoche zuordnen (Sonntagsschicht endet nach Mitternacht → Bis = Montag).
-  // Bleibt auch nach Öffnung der Montage (05.10.2026) gültig: Inventur ist weiterhin sonntags.
-  function _normBis(isoDate){
-    var d=new Date(isoDate+'T12:00:00');
-    if(d.getDay()===1) d.setDate(d.getDate()-1);
-    return d.toISOString().slice(0,10);
-  }
-  // Passende Perioden: Von-Datum UND normalisiertes Bis-Datum müssen im Dashboard-Zeitraum liegen
-  function _passendePerioden(stN){
-    var alle=_getPeriodenKeys(stN);
-    var passend=alle.filter(function(p){
-      var nb=_normBis(p.bisISO);
-      return p.vonISO>=dashVon && nb>=dashVon && nb<=dashBis;
-    });
-    passend.sort(function(a,b){return a.bisISO<b.bisISO?-1:a.bisISO>b.bisISO?1:0;});
-    return passend;
-  }
-
-  // Fallback: neueste Periode
-  function _neueste(stN){
-    var alle=_getPeriodenKeys(stN);
-    if(!alle.length)return[];
-    alle.sort(function(a,b){return a.bisISO<b.bisISO?-1:a.bisISO>b.bisISO?1:0;});
-    return[alle[alle.length-1]];
-  }
-
-  // Umsatz aus "alle" für einen Standort im Bestandszeitraum
-  function _rev(vonRaw,bisRaw,stN){
-    var v=bestandDatISO(vonRaw),b=bestandDatISO(bisRaw);
-    if(!v||!b)return 0;
-    return alle.filter(function(r){
-      return r.datum>=v&&r.datum<=b&&(stN==='Alle'||r.st===stN);
-    }).reduce(function(s,r){return s+r.u;},0);
-  }
-
-  function _calc(stN){
-    var perioden=_passendePerioden(stN);
-    if(!perioden.length) perioden=_neueste(stN);
-    if(!perioden.length)return{fc:0,verkauft:0,verschwendet:0,unkontrolliert:0,hergestellt:0,umverl:0,versandt:0,offen:0,waren:0,erstelltIn:0,umverlEin:0,schluss:0,von:'',bis:'',n:0,tage:0,rev:0,quote:0};
-
-    var gesFC=0,gesVerkauft=0,gesVerschwendet=0,gesUnkontrolliert=0,gesHergestellt=0;
-    var gesUmverl=0,gesVersandt=0,gesOffen=0,gesWaren=0,gesErstelltIn=0,gesUmverlEin=0,gesSchluss=0;
-    var gesN=0,gesTage=0,gesRev=0;
-
-    perioden.forEach(function(p){
-      var rows=bestandDaten.filter(function(r){return r.standort===stN&&r.von===p.von&&r.bis===p.bis;});
-      var s=function(field){return rows.reduce(function(sum,r){return sum+r[field];},0);};
-      var offen=s('offen'),waren=s('waren'),erstelltIn=s('erstelltIn'),umverlEin=s('umverlEin');
-      var verkauft=Math.abs(s('verkauft')),hergestellt=Math.abs(s('hergestellt'));
-      var umverlAus=Math.abs(s('umverlAus')),versandt=Math.abs(s('versandt'));
-      var verschwendet=Math.abs(s('verschwendet')),unkontrolliert=Math.abs(s('unkontrolliert'));
-      var schluss=s('schluss');
-      var tage=tageDiff(p.von,p.bis);
-      var rev=_rev(p.von,p.bis,stN);
-
-      gesOffen+=offen; gesWaren+=waren; gesErstelltIn+=erstelltIn; gesUmverlEin+=umverlEin;
-      gesVerkauft+=verkauft; gesHergestellt+=hergestellt; gesUmverl+=umverlAus; gesVersandt+=versandt;
-      gesVerschwendet+=verschwendet; gesUnkontrolliert+=unkontrolliert; gesSchluss+=schluss;
-      gesN+=rows.length; gesTage+=tage; gesRev+=rev;
-    });
-
-    var fc=gesOffen+gesWaren+gesErstelltIn+gesUmverlEin-gesSchluss;
-    var vonD=perioden[0].von;
-    var bisD=perioden[perioden.length-1].bis;
-    return{fc:fc,verkauft:gesVerkauft,verschwendet:gesVerschwendet,unkontrolliert:gesUnkontrolliert,
-           hergestellt:gesHergestellt,umverl:gesUmverl,versandt:gesVersandt,
-           offen:gesOffen,waren:gesWaren,erstelltIn:gesErstelltIn,umverlEin:gesUmverlEin,schluss:gesSchluss,
-           von:vonD,bis:bisD,n:gesN,tage:gesTage||1,rev:gesRev,quote:gesRev>0?fc/gesRev:0};
-  }
-  var md=_calc('Mehringdamm'),rs=_calc('Rosenthaler Straße');
-  var ges,von,bis;
-  if(stFilter==='Mehringdamm'){ges=md;von=md.von;bis=md.bis;}
-  else if(stFilter==='Rosenthaler Straße'){ges=rs;von=rs.von;bis=rs.bis;}
-  else{
-    ges={fc:md.fc+rs.fc,verkauft:md.verkauft+rs.verkauft,verschwendet:md.verschwendet+rs.verschwendet,
-         unkontrolliert:md.unkontrolliert+rs.unkontrolliert,hergestellt:md.hergestellt+rs.hergestellt,
-         umverl:md.umverl+rs.umverl,versandt:md.versandt+rs.versandt,
-         offen:md.offen+rs.offen,waren:md.waren+rs.waren,erstelltIn:md.erstelltIn+rs.erstelltIn,
-         umverlEin:md.umverlEin+rs.umverlEin,schluss:md.schluss+rs.schluss,n:md.n+rs.n,
-         tage:Math.max(md.tage,rs.tage),rev:md.rev+rs.rev};
-    ges.quote=ges.rev>0?ges.fc/ges.rev:0;
-    von=md.von||rs.von;bis=md.bis>rs.bis?md.bis:rs.bis;
-  }
-  return{hat:ges.n>0,quote:ges.quote,gesamt:ges.fc,revBestand:ges.rev,
-         verkauft:ges.verkauft,verschwendet:ges.verschwendet,
-         unkontrolliert:ges.unkontrolliert,hergestellt:ges.hergestellt,umverl:ges.umverl,versandt:ges.versandt,
-         offen:ges.offen,waren:ges.waren,schluss:ges.schluss,
-         md:md,rs:rs,von:von,bis:bis,tage:ges.tage||1};
-}
-
 function getRealFC(stFilter,vonOpt,bisOpt){
   if(bestandDaten.length===0)return{hat:false,quote:0,gesamt:0,revBestand:0,verkauft:0,verschwendet:0,unkontrolliert:0,von:'',bis:'',tage:0,abdeckung:0};
 
@@ -3358,7 +3247,7 @@ function zielJanScore(von,bis){
   // C1 Food-Cost-Abweichung |Ist−Soll| in PP (niedriger besser)
   var c1Devs=[];
   ["Mehringdamm","Rosenthaler Straße"].forEach(function(stN){
-    var rfc=getRealFCAlt(stN,von,bis); // Kurosh 10.12.2026: alte Rechnung für Jans Ziel
+    var rfc=getRealFC(stN,von,bis);
     var rowsSt=zjAlleRows(von,bis).filter(function(r){return r.st===stN;});
     var u=rowsSt.reduce(function(s,r){return s+r.u;},0);
     var f=rowsSt.reduce(function(s,r){return s+r.f;},0);
@@ -3367,7 +3256,7 @@ function zielJanScore(von,bis){
   });
   kpis.push({id:"C1",block:"C",wg:0.6,name:"Food-Cost-Abweichung Ist vs. Soll",einheit:"PP",
     min:4,ziel:2,stretch:1,ist:c1Devs.length?c1Devs.reduce(function(a,b){return a+b;},0)/c1Devs.length:null,
-    note:(c1Devs.length<2?(c1Devs.length===1?"nur 1 Standort · ":"keine Inventurdaten · "):"")+"Ist-FC nach alter Rechnung, wie vereinbart"});
+    note:c1Devs.length<2?(c1Devs.length===1?"nur 1 Standort":"keine Inventurdaten"):""});
   // C2 Inventur-Disziplin — Sonntags-Logik inkl. Montags-Erfassung
   // (Sonntagsschicht endet oft nach Mitternacht; FIX 25.08.2026)
   var invMdC2=invSonntage(von,bis,"Mehringdamm");
@@ -3545,7 +3434,7 @@ function renderZielJan(){
   el.innerHTML=`
     ${!inZeitraum?'<div style="background:#78350f20;border:1px solid #92400e40;border-radius:6px;padding:8px 10px;font-size:11px;color:#E84393;margin-bottom:12px">⚠️ Gewählter Zeitraum liegt außerhalb des Bewertungszeitraums Jul–Dez 2026 — Werte rein informativ.</div>':''}
     <div style="font-size:11px;color:#475569;margin-bottom:10px">Bewertungszeitraum: 01.07.–31.12.2026 · Auszahlung Q1/2027 · Standort-/Stundenfilter werden hier ignoriert (Ziele gelten für beide Standorte) · Regeln: Bonusmodell Stand Juni 2026</div>
-    <div style="background:#1e3a5f30;border:1px solid #3b82f640;border-radius:6px;padding:8px 10px;font-size:11px;color:#94a3b8;margin-bottom:12px">ℹ️ Berechnung wie bei der Vereinbarung: Personalkosten-Quote (B1) mit den Ordio-Gesamtkosten (Spalte H), Food-Cost-Ist (C1) nach der Rechnung vor dem 09.12.2026. Die buchhaltungsnahen Werte, die das Dashboard seit 10.12.2026 sonst zeigt, liegen höher und werden für diese Zielvereinbarung nicht angewendet (Entscheidung Kurosh, 10.12.2026).</div>
+    <div style="background:#1e3a5f30;border:1px solid #3b82f640;border-radius:6px;padding:8px 10px;font-size:11px;color:#94a3b8;margin-bottom:12px">ℹ️ Personalkosten-Quote (B1) wie bei der Vereinbarung mit den Ordio-Gesamtkosten (Spalte H). Die buchhaltungsnahen Personalkosten, die das Dashboard seit 10.12.2026 sonst zeigt, liegen höher und werden für diese Zielvereinbarung nicht angewendet (Entscheidung Kurosh, 10.12.2026).</div>
     <div class="kpi-grid">
       ${(function(){
         function balken(score){
