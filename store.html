@@ -13,7 +13,12 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <!--
-  bang bang noodles · Store-Übersicht v1.9 · 09.11.2026 (Bang-Bang-Look nach Brand Manual v1.1)
+  bang bang noodles · Store-Übersicht v2.0 · 12.12.2026 (Bang-Bang-Look nach Brand Manual v1.1)
+  v2.0: Ø Bonwert („avg. ticket value“) in der Datumskarte unter den Check-ins – braucht store_api ab v1.8,
+        sonst bleibt die Zeile einfach weg. Gezeigt wird der gewählte Tag (bei „heute“ der letzte Tag mit
+        Kassendaten, meist gestern), dazu die Veränderung zum gleichen Wochentag der Vorwoche und zum Schnitt
+        der letzten 4 gleichen Wochentage. Rechnung wie „Ø Bon-Wert (brutto)“ im Cockpit: Summe brutto ÷ Bons,
+        alle Kanäle, ohne Stornos, 0-€-Bons zählen mit; der 4-Wochen-Schnitt ist Summe ÷ Bons über die Vergleichstage.
   v1.9: Schwarzes Brett („📌 notice board“, magenta) neben „important for your shift“ – braucht store_api ab v1.6.
         Ein Eintrag ist sichtbar ab Erstellung (oder Startdatum) bis zum Fälligkeitsdatum bzw. bis er abgehakt ist.
   v1.8: abgehakte Meldungen bleiben „Fixed“, auch wenn sie danach noch in eine andere Spalte gezogen werden
@@ -180,6 +185,23 @@ main.wrap{display:flex;flex-direction:column;gap:20px;padding-top:22px;padding-b
 .fuss small{font-size:12px;color:var(--muted)}
 .dreht{animation:dreh 1s linear infinite}
 @keyframes dreh{to{transform:rotate(360deg)}}
+/* Ø Bonwert (ab v2.0) */
+.bw{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.bw-kopf{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.bw-kopf b{font-size:13px;font-weight:600}
+.bw-kopf small{font-size:12px;color:var(--muted)}
+.bw-kacheln{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.bw-k{padding:10px 14px;border-radius:14px;background:var(--bg);display:flex;flex-direction:column;gap:2px;min-width:0}
+.bw-k small{font-size:12px;font-weight:500;color:var(--muted)}
+.bw-k b{font-weight:600;font-style:italic;font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bw-k span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bw-k.auf{background:var(--cyan-hell)}.bw-k.auf b{color:var(--cyan-text)}
+.bw-k.ab{background:var(--chili-hell)}.bw-k.ab b{color:var(--chili-text)}
+.bw-k.leer b{color:#B5B5B5}
+.bw-fuss{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bw-hinweis{font-size:13px;color:var(--muted)}
+.bw-k b i{font-style:normal;font-size:.6em;vertical-align:.18em;margin-right:4px}
+@media (max-width:560px){.bw-kacheln{grid-template-columns:1fr 1fr;gap:8px}.bw-k:first-child{grid-column:1/-1}.bw-k{padding:8px 12px}.bw-k b{font-size:22px}}
 /* Login / Meldungen */
 .schirm{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--ink)}
 .login{width:100%;max-width:380px;background:#fff;border-radius:20px;padding:28px 24px;display:flex;flex-direction:column;gap:16px;text-align:center;border-top:6px solid var(--magenta)}
@@ -245,6 +267,9 @@ var WT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function kurz(iso) { return WT[wd(iso)] + ' ' + dm(iso); }
 function lang(iso) { return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][wd(iso)] + ', ' + dm(iso) + iso.slice(0, 4); }
 function tage(n) { return n + (n === 1 ? ' day' : ' days'); }
+function plusTage(iso, n) { return new Date(ms(iso) + n * 86400000).toISOString().slice(0, 10); }
+var WT_LANG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function eur(x, nk) { return x.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk }) + ' €'; }
 var IC = {
   links: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
   rechts: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
@@ -411,6 +436,62 @@ function brettDatum(e, D) {
     '</small><b>' + dm(e.datum) + '</b></span>';
 }
 
+// ── Ø Bonwert (ab v2.0): d.bon = { 'JJJJ-MM-TT': [Bons, Summe brutto] } aus store_api ab v1.8 ──
+// Gezeigt wird der gewählte Tag; bei „heute“ der letzte Tag davor mit Kassendaten (die Kasse liefert am Morgen).
+function bonAm(d, iso) {
+  var b = d.bon && d.bon[iso];
+  return b && b[0] > 0 ? { tag: iso, n: b[0], sum: b[1], avg: b[1] / b[0] } : null;
+}
+function bonTag(d, D) {
+  if (D !== d.heute) return D;
+  var mit = Object.keys(d.bon).filter(function (t) { return t < d.heute && d.bon[t][0] > 0; }).sort();
+  return mit.length ? mit[mit.length - 1] : null;
+}
+// Vergleich: gleicher Wochentag der Vorwoche und Schnitt der letzten 4 gleichen Wochentage (Summe ÷ Bons)
+function bonVergleich(d, T) {
+  var akt = bonAm(d, T);
+  var refs = [1, 2, 3, 4].map(function (w) { var t = plusTage(T, -7 * w); return { tag: t, b: bonAm(d, t) }; });
+  var mit = refs.filter(function (r) { return r.b; });
+  var n = mit.reduce(function (s, r) { return s + r.b.n; }, 0), sum = mit.reduce(function (s, r) { return s + r.b.sum; }, 0);
+  return { akt: akt, vw: refs[0].b, refs: refs, schnitt: n > 0 ? { avg: sum / n, tage: mit.length } : null };
+}
+function bonDelta(akt, ref) {
+  if (!akt || !ref) return null;
+  var p = (akt / ref - 1) * 100;
+  return { p: p, eur: akt - ref, kl: Math.abs(p) < 0.05 ? '' : (p > 0 ? 'auf' : 'ab') };
+}
+function bonProzent(x) {
+  if (Math.abs(x.p) < 0.05) return '±0,0 %';
+  return (x.p > 0 ? '<i aria-hidden="true">▲</i>+' : '<i aria-hidden="true">▼</i>−') + Math.abs(x.p).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+}
+function bonEurDiff(x) { return (x.eur >= 0 ? '+' : '−') + eur(Math.abs(x.eur), 2); }
+function bonHtml(d, D) {
+  if (!d.bon) return '';                                   // store_api älter als v1.8 → Zeile weglassen
+  var kopf = '<div class="bw-kopf"><b>Avg. ticket value</b><small>incl. VAT · all channels</small></div>';
+  var T = bonTag(d, D);
+  if (!T || !bonAm(d, T)) {
+    return '<div class="bw">' + kopf + '<div class="bw-hinweis">' + (D === d.heute ? 'No till data yet.' :
+      'No till data for ' + kurz(D) + (D === plusTage(d.heute, -1) ? ' yet – it usually arrives around 8:30.' : '')) + '</div></div>';
+  }
+  var v = bonVergleich(d, T), wt = WT_LANG[wd(T)];
+  var gestern = T === plusTage(d.heute, -1);
+  var label = D === d.heute ? (gestern ? 'Yesterday · ' + kurz(T) : 'Latest · ' + kurz(T)) : kurz(T);
+  var h = '<div class="bw" aria-label="Average ticket value">' + kopf + '<div class="bw-kacheln">';
+  h += '<div class="bw-k"><small>' + esc(label) + '</small><b>' + eur(v.akt.avg, 2) + '</b><span>' +
+    v.akt.n + ' tickets · ' + eur(v.akt.sum, 0) + '</span></div>';
+  var d1 = bonDelta(v.akt.avg, v.vw && v.vw.avg);
+  h += '<div class="bw-k ' + (d1 ? d1.kl : 'leer') + '"><small>vs. last ' + wt + '</small><b>' + (d1 ? bonProzent(d1) : '–') + '</b><span>' +
+    (v.vw ? eur(v.vw.avg, 2) + ' on ' + dm(v.vw.tag) + ' · ' + bonEurDiff(d1) : 'no data for ' + dm(v.refs[0].tag)) + '</span></div>';
+  var d4 = bonDelta(v.akt.avg, v.schnitt && v.schnitt.avg);
+  h += '<div class="bw-k ' + (d4 ? d4.kl : 'leer') + '"><small>vs. avg. of last 4 ' + wt + 's</small><b>' + (d4 ? bonProzent(d4) : '–') + '</b><span>' +
+    (v.schnitt ? eur(v.schnitt.avg, 2) + (v.schnitt.tage < 4 ? ' · ' + v.schnitt.tage + ' of 4 days' : '') + ' · ' + bonEurDiff(d4) : 'no data') + '</span></div>';
+  h += '</div><div class="bw-fuss">' + wt + 's compared: ' + v.refs.map(function (r) {
+    return dm(r.tag) + ' ' + (r.b ? eur(r.b.avg, 2) : 'no data');
+  }).join(' · ') + ' · Till data (Lightspeed) arrives every morning around 8:30.' +
+    (D === d.heute && !gestern ? ' Yesterday is not in yet.' : '') + '</div></div>';
+  return h;
+}
+
 function render() {
   var app = document.getElementById('app');
   if (!S.authBereit) { app.innerHTML = '<div class="schirm"><div class="login"><p>Loading …</p></div></div>'; return; }
@@ -498,7 +579,7 @@ function seiteHtml() {
     if (!tr.length && s !== 'Ad hoc') ciTeile.push(istHeute ? '<span class="ci offen"><i>' + IC.uhr + '</i><b>' + s + '</b>pending</span>'
                                                              : '<span class="ci fehlt"><i>' + IC.ausruf + '</i><b>' + s + '</b>no check-in</span>');
   });
-  h += '<div class="cis"><b>Check-ins</b>' + ciTeile.join('') + '</div></section>';
+  h += '<div class="cis"><b>Check-ins</b>' + ciTeile.join('') + '</div>' + bonHtml(d, D) + '</section>';
 
   // Für deine Schicht wichtig (gelbe Box, max. eine pro Seite) + Schwarzes Brett (magenta) – teilen sich die Zeile
   var wichtig = offen.slice().sort(sortFn).filter(function (x) { return x.hinweis; });
