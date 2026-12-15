@@ -1321,6 +1321,120 @@ html .kpi-val > span[class*="delta"]{
 }
 /* Glass variant pill removed — orphaned CSS without selector */
 
+/* ===== BEWERTUNGEN (Tab ⭐) ===== */
+/* ===== BEWERTUNGEN (Google-Bewertungen, Tab ⭐) ===== */
+#t-bewertungen{--bw-md:#E84393;--bw-rs:#3B9EFF;--bw-star:#f5b301}
+html[data-theme="light"] #t-bewertungen{--bw-md:#D63384;--bw-rs:#2563EB;--bw-star:#c98a00}
+#t-bewertungen *{min-width:0;box-sizing:border-box}
+#t-bewertungen .bw-num,#t-bewertungen td,#t-bewertungen .bw-v{font-variant-numeric:tabular-nums}
+#t-bewertungen .bw-num{font-family:inherit;font-size:17px;font-weight:500}
+.bw-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 24px;margin-bottom:22px}
+.bw-befund{font-size:26px;line-height:1.25;font-weight:500;color:var(--ink);letter-spacing:-.02em;max-width:880px;margin:0}
+.bw-befund2{font-size:14px;line-height:1.5;color:var(--ink-2);margin:8px 0 0;max-width:880px}
+.bw-befund2 b{color:var(--ink);font-weight:600}
+.bw-meta{font-size:12px;color:var(--ink-3);margin-top:8px}
+.bw-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bw-chips .lbl{font-size:12px;color:var(--ink-3);margin-right:2px}
+.bw-chip{appearance:none;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);border-radius:99px;
+  padding:7px 13px;font-size:12.5px;line-height:1.2;cursor:pointer;min-height:36px;transition:border-color .15s,background .15s}
+.bw-chip:hover{border-color:var(--ink-3);color:var(--ink)}
+.bw-chip.on{border-color:var(--a-mag);background:var(--a-mag-soft);color:var(--ink)}
+.bw-chip:focus-visible,.bw-in:focus-visible,.bw-btn:focus-visible,.bw-link:focus-visible{outline:2px solid var(--a-mag);outline-offset:2px}
+.bw-stores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px;margin-bottom:20px}
+.bw-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px 26px;box-shadow:var(--shadow-card);margin-bottom:20px}
+.bw-stores .bw-card{margin-bottom:0}
+.bw-card h3{font-size:17px;font-weight:600;color:var(--ink);margin:0;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.bw-card h4{font-size:19px;font-weight:500;color:var(--ink);margin:0;letter-spacing:-.015em}
+.bw-sub{font-size:12.5px;color:var(--ink-3);margin:4px 0 18px;line-height:1.45}
+.bw-dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.bw-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:18px 16px;margin-top:18px}
+.bw-kpi .l{font-size:12px;color:var(--ink-3)}
+.bw-kpi .bw-v{font-size:30px;line-height:1.1;font-weight:500;color:var(--ink);margin-top:4px;letter-spacing:-.02em;white-space:nowrap}
+.bw-kpi .bw-v small{font-size:15px;color:var(--ink-3);font-weight:400;margin-left:2px}
+.bw-kpi .d{font-size:12px;color:var(--ink-3);margin-top:4px;line-height:1.35}
+.bw-up{color:var(--pos)!important}.bw-dn{color:var(--neg)!important}
+.bw-star{color:var(--bw-star)}
+.bw-warn{color:var(--neg)}
+.bw-asp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.bw-asp .l{font-size:12px;color:var(--ink-3)}
+.bw-asp .bw-v{font-size:22px;font-weight:500;color:var(--ink);margin-top:2px}
+.bw-asp .d{font-size:11.5px;color:var(--ink-3);margin-top:2px}
+.bw-g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:20px;margin-bottom:20px}
+.bw-g2 .bw-card{margin-bottom:0}
+.bw-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px 16px}
+.bw-chart{position:relative;height:220px} /* Cockpit begrenzt Canvas auf 220 px (Handy 180 px) */
+.bw-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--ink-2);margin:0 0 12px}
+.bw-head>.bw-chips{margin-bottom:16px}
+.bw-legend span{display:inline-flex;align-items:center;gap:6px}
+.bw-rows{display:flex;flex-direction:column}
+.bw-row{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+.bw-row:last-child{border-bottom:0}
+.bw-row .n{color:var(--ink);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.bw-row .n small{color:var(--ink-3);font-size:11.5px;margin-left:6px}
+.bw-row.klick{cursor:pointer;border-radius:8px;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 9.5em}
+.bw-row.klick:hover{background:var(--surface-2)}
+.bw-row .name small{display:block;font-size:11px;color:var(--ink-3)}
+.bw-bar{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.bw-bar i{display:block;height:100%;border-radius:4px;background:var(--ink-3)}
+.bw-bar i.pos{background:var(--pos)}.bw-bar i.neg{background:var(--neg)}
+.bw-bar i.md{background:var(--bw-md)}.bw-bar i.rs{background:var(--bw-rs)}
+.bw-dist{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 24px}
+.bw-dist .bw-row{grid-template-columns:2.4em minmax(0,1fr) 5.4em}
+.bw-dist h5{font-size:13px;font-weight:600;color:var(--ink);margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.bw-aspt{width:100%;border-collapse:collapse;font-size:13px}
+.bw-aspt th{font-size:12px;font-weight:500;color:var(--ink-3);text-align:right;padding:0 0 8px 10px}
+.bw-aspt th:first-child{text-align:left;padding-left:0}
+.bw-aspt td{padding:10px 0 10px 10px;border-top:1px solid var(--line);text-align:right;color:var(--ink);vertical-align:middle}
+.bw-aspt td:first-child{text-align:left;padding-left:0;color:var(--ink-2)}
+.bw-aspt td small{display:block;font-size:11px;color:var(--ink-3)}
+.bw-spark{width:84px;height:26px;color:var(--ink-3);display:block;margin-left:auto}
+.bw-ki{border-left:2px solid var(--a-mag);background:var(--surface-2);border-radius:0 12px 12px 0;padding:18px 22px;font-size:14px;line-height:1.6;color:var(--ink-2);margin-top:14px;max-width:920px}
+.bw-ki b{color:var(--ink)}
+.bw-ki p{margin:0 0 8px}.bw-ki ul{margin:0 0 8px;padding-left:18px}.bw-ki li{margin:2px 0}
+.bw-ki h5{font-size:14px;font-weight:600;color:var(--ink);margin:16px 0 4px}.bw-ki h5:first-child{margin-top:0}
+.bw-btn{appearance:none;border:1px solid var(--a-mag);background:var(--a-mag);color:#fff;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:600;cursor:pointer;min-height:42px}
+.bw-btn[disabled]{opacity:.55;cursor:default}
+.bw-link{appearance:none;background:none;border:0;padding:0;color:var(--a-mag);cursor:pointer;font-size:inherit;text-decoration:underline;text-underline-offset:2px}
+.bw-filter{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:14px}
+.bw-in{background:var(--surface)!important;border:1px solid var(--line-2)!important;border-radius:10px!important;color:var(--ink)!important;
+  padding:8px 12px!important;font-size:14px!important;min-height:40px}
+.bw-in.such{flex:1 1 220px}
+.bw-zahl{font-size:12.5px;color:var(--ink-3);margin:0 0 6px}
+.bw-list{display:flex;flex-direction:column}
+.bw-rev{padding:16px 0;border-top:1px solid var(--line)}
+.bw-rev .kopf{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12.5px;color:var(--ink-3)}
+.bw-rev .sterne{font-size:15px;letter-spacing:1px;color:var(--bw-star)}
+.bw-rev .sterne .aus{color:var(--line-2)}
+.bw-rev .txt{font-size:14px;line-height:1.55;color:var(--ink);margin-top:8px;white-space:pre-line;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.bw-rev .txt.offen{display:block;-webkit-line-clamp:unset}
+.bw-rev .leer{font-size:13px;color:var(--ink-4);margin-top:6px}
+.bw-rev .kurz{font-size:12.5px;color:var(--ink-3);margin-top:6px}
+.bw-rev details{margin-top:6px;font-size:13px;color:var(--ink-2)}
+.bw-rev details summary{cursor:pointer;color:var(--ink-3);font-size:12px}
+.bw-rev .antw{margin-top:8px;padding:8px 12px;border-left:2px solid var(--line-2);font-size:13px;color:var(--ink-2)}
+.bw-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bw-tag{font-size:11.5px;padding:3px 9px;border-radius:99px;border:1px solid var(--line-2);color:var(--ink-2);white-space:nowrap}
+.bw-tag.pos{border-color:color-mix(in oklab,var(--pos) 55%,transparent);color:var(--pos)}
+.bw-tag.neg{border-color:color-mix(in oklab,var(--neg) 55%,transparent);color:var(--neg)}
+.bw-mehr{margin-top:14px}
+.bw-leer{padding:28px 0;text-align:center;color:var(--ink-3);font-size:14px;line-height:1.6}
+.bw-quellen{font-size:13px;line-height:1.6;color:var(--ink-2)}
+.bw-quellen summary{cursor:pointer;font-size:15px;font-weight:500;color:var(--ink)}
+.bw-quellen ul{margin:10px 0 0;padding-left:18px}
+.bw-quellen li{margin-bottom:6px}
+.bw-hinweis{font-size:12px;color:var(--ink-3)}
+@media(max-width:640px){
+  .bw-befund{font-size:21px}
+  .bw-card{padding:18px 16px}
+  .bw-kpi .bw-v{font-size:26px}
+  .bw-row{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) auto;gap:8px}
+  .bw-row.klick{grid-template-columns:minmax(0,7em) minmax(0,1fr) 8.6em}
+  .bw-in{font-size:16px!important}
+  .bw-spark{width:56px}
+  .bw-chart{height:180px}
+}
+@media(prefers-reduced-motion:reduce){.bw-chip{transition:none}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1598,6 +1712,7 @@ setInterval(function(){
   <button class="tab" onclick="showTab('lieferando',this)">🛵 Lieferando</button>
   <button class="tab" onclick="showTab('zieljan',this)">🎯 Ziele Jan</button>
   <button class="tab" onclick="showTab('verfuegbarkeit',this)">🟢 Verfügbarkeit</button>
+  <button class="tab" onclick="showTab('bewertungen',this)">⭐ Bewertungen</button>
 </div>
 
 <div class="content">
@@ -1614,6 +1729,7 @@ setInterval(function(){
   <div id="t-lieferando" style="display:none"></div>
   <div id="t-zieljan" style="display:none"></div>
   <div id="t-verfuegbarkeit" style="display:none"></div>
+  <div id="t-bewertungen" style="display:none"></div>
 </div>
 
 <script>
@@ -2785,6 +2901,9 @@ async function ladeDaten(){
       }
     }catch(e){ console.warn("Snooze-Tabs nicht geladen: "+e.message); }
 
+    // GOOGLE-BEWERTUNGEN (Tabs 27/28/29, Script „BBN Google-Bewertungen“) — lädt im Hintergrund, blockiert nichts
+    bwLaden();
+
     // SET FILTER
     var daten=alle.map(function(r){return r.datum;}).sort();
     var maxD=daten[daten.length-1]||toISODateLocal(new Date());
@@ -2907,6 +3026,481 @@ function showTab(id,btn){
   btn.className="tab active";
 }
 
+// ============================================================
+// BEWERTUNGEN (Google-Bewertungen Mehringdamm + Rosenthaler)
+// Quellen: 27_google_bewertungen (eine Zeile je Bewertung), 28_google_bewertungen_stand
+// (Google-Gesamtnote je Tag), 29_google_bewertungen_ki (Teilnoten + Themen, von Claude aus dem Text gelesen).
+// Script: „BBN Google-Bewertungen“ (bewertungen.gs + ki_auswertung.gs), täglich ~07:00.
+// Regeln: Zeitraum, Standort und Wochentage aus dem Filter oben; Uhrzeitfilter gilt hier nicht.
+// Vorzeitraum = gleich lange Spanne direkt davor. Zahlen rechnet der Code, die KI schreibt nur Text.
+// ============================================================
+var BW={geladen:false,laedt:false,fehler:"",rows:[],stand:{},ki:{},kiGeladen:false,abgerufen:"",
+  f:{sterne:0,thema:"",text:true,offen:false,q:"",sort:"neu",n:30},schritt:"auto",
+  ai:{text:"",laeuft:false,fehler:"",fuer:""},kontext:null};
+var BW_GID={rows:1813521132,stand:1999567643,ki:290000029};
+var BW_THEMEN=[["Geschmack","Essen"],["Portion","Essen"],["Preis-Leistung","Essen"],["Schärfe","Essen"],
+  ["Frische & Qualität","Essen"],["Authentizität","Essen"],["Vegan & Auswahl","Essen"],["Freundlichkeit","Service"],
+  ["Wartezeit","Service"],["Bestellfehler","Service"],["Bestellweg","Service"],["Bezahlung","Service"],["Sprache","Service"],
+  ["Atmosphäre","Ambiente"],["Sauberkeit","Ambiente"],["Platz & Enge","Ambiente"],["Lautstärke","Ambiente"],
+  ["Lieferung & To-go","Sonstiges"]];
+var BW_BEREICHE=[["essen","Essen"],["service","Service"],["ambiente","Ambiente"]];
+var BW_ST={MD:"Mehringdamm",RS:"Rosenthaler"};
+var BW_STF={"Mehringdamm":"MD","Rosenthaler Straße":"RS"};
+
+function bwEsc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function bwZahl(s){s=String(s==null?"":s).trim();if(!s)return null;if(s.indexOf(",")>-1||/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"").replace(",",".");var x=parseFloat(s);return isNaN(x)?null:x;}
+function bwF(x,d){return x==null||isNaN(x)?"–":Number(x).toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d});}
+function bwN(x){return Number(x||0).toLocaleString("de-DE");}
+function bwDelta(a,b,d,einheit){ // Veränderung mit Vorzeichen und Farbe
+  if(a==null||b==null)return '<span>Vorzeitraum: –</span>';
+  var x=a-b,schwelle=Math.pow(10,-d)/2;
+  var cls=x>schwelle?"bw-up":(x<-schwelle?"bw-dn":"");
+  return '<span class="'+cls+'">'+(x>schwelle?"▲ +":(x<-schwelle?"▼ ":"± "))+bwF(Math.abs(x)<schwelle?0:x,d).replace("-","−")+(einheit||"")+'</span> <span>zum Vorzeitraum</span>';
+}
+function bwDatum(iso){if(!iso)return"–";var p=iso.substring(0,10).split("-");return p[2]+"."+p[1]+"."+p[0];}
+function bwFarben(){
+  var hell=document.documentElement.getAttribute("data-theme")==="light";
+  return hell?{MD:"#D63384",RS:"#2563EB",tick:"#6b7280",grid:"rgba(0,0,0,0.07)",ink:"#1f2430"}
+             :{MD:"#E84393",RS:"#3B9EFF",tick:"#8b93a7",grid:"rgba(255,255,255,0.07)",ink:"#eef0f4"};
+}
+
+// CSV mit Zeilenumbrüchen in Feldern (Bewertungstexte), anders als pCSV
+function bwCSV(t){
+  var rows=[],row=[],f="",q=false;
+  for(var i=0;i<t.length;i++){
+    var c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+    else if(c==='"')q=true;
+    else if(c===","){row.push(f);f="";}
+    else if(c==="\n"){row.push(f);rows.push(row);row=[];f="";}
+    else if(c!=="\r")f+=c;
+  }
+  if(f!==""||row.length){row.push(f);rows.push(row);}
+  return rows;
+}
+function bwHole(gid,kopf){
+  return fetch("https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/export?format=csv&gid="+gid)
+    .then(function(r){return r.ok?r.text():"";})
+    .then(function(t){
+      if(!t||t.indexOf("<!DOCTYPE")>-1||t.indexOf("<html")>-1)return null;
+      var z=bwCSV(t);
+      if(!z.length||String(z[0][0]).trim()!==kopf)return null; // falscher Tab oder leer
+      return z;
+    }).catch(function(){return null;});
+}
+function bwSpalten(kopf){var k={};kopf.forEach(function(h,i){k[String(h).trim()]=i;});return k;}
+function bwTextTeile(t){
+  var i=t.indexOf("(Original)");
+  if(i<0)return{orig:t.replace(/^\s*\(Translated by Google\)\s*/,"").trim(),ueb:""};
+  return{orig:t.substring(i+10).trim(),ueb:t.substring(0,i).replace(/^\s*\(Translated by Google\)\s*/,"").trim()};
+}
+
+async function bwLaden(){
+  if(BW.laedt)return;
+  BW.laedt=true;BW.fehler="";
+  try{
+    var res=await Promise.all([bwHole(BW_GID.rows,"store"),bwHole(BW_GID.stand,"datum"),bwHole(BW_GID.ki,"bewertung_id")]);
+    var a=res[0];
+    if(!a){BW.fehler="Tab 27_google_bewertungen ist nicht lesbar.";}
+    else{
+      var k=bwSpalten(a[0]),ab="";
+      BW.rows=a.slice(1).filter(function(z){return z[k.bewertung_id];}).map(function(z){
+        var text=(z[k.text]||"").trim(),tt=bwTextTeile(text),ts=(z[k.erstellt]||"").trim();
+        var abg=(z[k.abgerufen]||"").trim();if(abg>ab)ab=abg;
+        return{st:(z[k.store]||"").trim(),id:z[k.bewertung_id],ts:ts,datum:ts.substring(0,10),
+          sterne:parseInt(z[k.sterne],10)||0,name:(z[k.name]||"").trim(),text:text,orig:tt.orig,ueb:tt.ueb,
+          antwort:(z[k.antwort]||"").trim(),beantwortet:String(z[k.beantwortet]).trim()==="ja"};
+      }).filter(function(r){return /^\d{4}-\d{2}-\d{2}$/.test(r.datum)&&r.sterne>=1&&BW_ST[r.st];});
+      BW.abgerufen=ab;
+      BW.erstes={}; // erste Bewertung je Laden: davor gibt es keinen Vorzeitraum zum Vergleichen
+      BW.rows.forEach(function(r){if(!BW.erstes[r.st]||r.datum<BW.erstes[r.st])BW.erstes[r.st]=r.datum;});
+      BW.geladen=true;
+    }
+    BW.stand={};
+    if(res[1]){
+      var ks=bwSpalten(res[1][0]);
+      res[1].slice(1).forEach(function(z){
+        var st=(z[ks.store]||"").trim(),d=(z[ks.datum]||"").trim();
+        if(!BW_ST[st]||!d)return;
+        if(!BW.stand[st]||d>=BW.stand[st].datum)BW.stand[st]={datum:d,schnitt:bwZahl(z[ks.google_schnitt]),anzahl:bwZahl(z[ks.anzahl_gesamt]),abgerufen:(z[ks.abgerufen]||"").trim()};
+      });
+    }
+    BW.ki={};BW.kiGeladen=false;
+    if(res[2]){
+      var kk=bwSpalten(res[2][0]);
+      function liste(s){return String(s||"").split(";").map(function(x){return x.trim();}).filter(Boolean);}
+      res[2].slice(1).forEach(function(z){
+        var id=z[kk.bewertung_id];if(!id)return;
+        var m=(z[kk.modell]||"").trim();
+        BW.ki[id]={essen:bwZahl(z[kk.essen]),service:bwZahl(z[kk.service]),ambiente:bwZahl(z[kk.ambiente]),
+          lob:liste(z[kk.lob]),kritik:liste(z[kk.kritik]),kurz:(z[kk.kurz]||"").trim(),sprache:(z[kk.sprache]||"").trim(),
+          abgelehnt:m==="abgelehnt"};
+      });
+      BW.kiGeladen=Object.keys(BW.ki).length>0;
+    }
+    console.log("✓ Bewertungen: "+BW.rows.length+" Bewertungen, "+Object.keys(BW.ki).length+" KI-ausgewertet");
+  }catch(e){BW.fehler=e.message;console.warn("Bewertungen nicht geladen: "+e.message);}
+  BW.laedt=false;
+  renderBewertungen();
+}
+
+// ---------- Rechnen ----------
+function bwTage(von,bis){return Math.round((new Date(bis+"T12:00:00")-new Date(von+"T12:00:00"))/864e5)+1;}
+function bwPlus(iso,n){var d=new Date(iso+"T12:00:00");d.setDate(d.getDate()+n);return toISODateLocal(d);}
+function bwFilter(von,bis,stores){
+  return BW.rows.filter(function(r){return r.datum>=von&&r.datum<=bis&&stores.indexOf(r.st)>-1&&datumPasstWT(r.datum);});
+}
+function bwStats(rows){
+  var n=rows.length,s=0,txt=0,bea=0,ki=0;
+  rows.forEach(function(r){s+=r.sterne;if(r.text){txt++;if(BW.ki[r.id]&&!BW.ki[r.id].abgelehnt)ki++;}if(r.beantwortet)bea++;});
+  return{n:n,avg:n?s/n:null,txt:txt,bea:bea,ki:ki};
+}
+function bwBereich(rows,key){
+  var s=0,n=0,pos=0,neg=0;
+  rows.forEach(function(r){var k=BW.ki[r.id];if(k&&k[key]){s+=k[key];n++;if(k[key]>=4)pos++;if(k[key]<=2)neg++;}});
+  return{avg:n?s/n:null,n:n,pos:pos,neg:neg};
+}
+function bwThemen(rows,art){ // art: "lob" | "kritik" → [{thema,bereich,n,sterne}]
+  var m={};
+  rows.forEach(function(r){var k=BW.ki[r.id];if(!k)return;k[art].forEach(function(t){if(!m[t])m[t]={n:0,s:0};m[t].n++;m[t].s+=r.sterne;});});
+  return BW_THEMEN.filter(function(t){return m[t[0]];}).map(function(t){return{thema:t[0],bereich:t[1],n:m[t[0]].n,sterne:m[t[0]].s/m[t[0]].n};})
+    .sort(function(a,b){return b.n-a.n||a.thema.localeCompare(b.thema);});
+}
+function bwSchrittAuto(tage){return tage<=31?"tag":(tage<=120?"woche":"monat");}
+function bwPerioden(von,bis,schritt){ // [{key,label}] lückenlos
+  var out=[],seen={},d=new Date(von+"T12:00:00"),ende=new Date(bis+"T12:00:00");
+  var mon=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+  while(d<=ende){
+    var iso=toISODateLocal(d),k=bwPeriode(iso,schritt);
+    if(!seen[k]){seen[k]=1;
+      var lab=schritt==="tag"?iso.substring(8,10)+"."+iso.substring(5,7)+".":
+        schritt==="woche"?"KW "+bwKW(iso):mon[+iso.substring(5,7)-1]+" "+iso.substring(2,4);
+      out.push({key:k,label:lab});}
+    d.setDate(d.getDate()+1);
+  }
+  return out;
+}
+function bwKW(iso){var d=new Date(iso+"T12:00:00");var t=new Date(d.valueOf());t.setDate(t.getDate()+3-((d.getDay()+6)%7));
+  var w1=new Date(t.getFullYear(),0,4);return 1+Math.round(((t-w1)/864e5-3+((w1.getDay()+6)%7))/7);}
+function bwPeriode(iso,schritt){
+  if(schritt==="tag")return iso;
+  if(schritt==="monat")return iso.substring(0,7);
+  var d=new Date(iso+"T12:00:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return toISODateLocal(d); // Montag der Woche
+}
+
+// ---------- Darstellen ----------
+function bwSpark(werte){
+  var pts=[],n=werte.length,vals=werte.filter(function(v){return v!=null;});
+  if(n<2||vals.length<2)return"";
+  var lo=Math.max(1,Math.min.apply(null,vals)-0.3),hi=Math.min(5,Math.max.apply(null,vals)+0.3);if(hi-lo<0.6){lo=Math.max(1,hi-0.6);}
+  werte.forEach(function(v,i){if(v==null)return;pts.push((i/(n-1)*100).toFixed(1)+","+(26-(v-lo)/(hi-lo)*24-1).toFixed(1));});
+  return'<svg class="bw-spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts.join(" ")+'" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
+}
+function bwSterne(n){return'<span class="sterne" aria-label="'+n+' von 5 Sternen">'+"★".repeat(n)+'<span class="aus">'+"★".repeat(5-n)+'</span></span>';}
+function bwPreset(k){
+  var heute=toISODateLocal(new Date()),von;
+  if(k==="30")von=bwPlus(heute,-29);
+  else if(k==="90")von=bwPlus(heute,-89);
+  else if(k==="jahr")von=heute.substring(0,4)+"-01-01";
+  else if(k==="12m")von=bwPlus(heute,-364);
+  else von=BW.rows.reduce(function(m,r){return r.datum<m?r.datum:m;},heute);
+  document.getElementById("von").value=von;document.getElementById("bis").value=heute;
+  BW.preset=k;BW.presetVB=von+"|"+heute;clearQuick();applyFilter();
+}
+function bwSetSchritt(s){BW.schritt=s;bwZeichnen();}
+
+// Aufruf aus renderAll (nach „Anwenden“): angewandten Filter merken, damit Klicks im Tab
+// nicht mit noch nicht angewandten Datumsfeldern rechnen.
+function renderBewertungen(){
+  BW.vb={von:document.getElementById("von").value,bis:document.getElementById("bis").value,st:document.getElementById("standort").value};
+  bwZeichnen();
+}
+function bwZeichnen(){
+  var el=document.getElementById("t-bewertungen");
+  if(!el)return;
+  if(!BW.geladen){
+    el.innerHTML='<div class="bw-card"><div class="bw-leer">'+(BW.fehler?'Bewertungen nicht geladen: '+bwEsc(BW.fehler)+'<br>Script „BBN Google-Bewertungen“ und Tab 27 im BI-Sheet prüfen.':'Bewertungen werden geladen …')+'</div></div>';
+    return;
+  }
+  var von=BW.vb.von,bis=BW.vb.bis;
+  if(!von||!bis||von>bis){el.innerHTML='<div class="bw-card"><div class="bw-leer">Bitte oben einen Zeitraum wählen.</div></div>';return;}
+  var stSel=BW.vb.st;
+  var stores=BW_STF[stSel]?[BW_STF[stSel]]:["MD","RS"];
+  var tage=bwTage(von,bis),pBis=bwPlus(von,-1),pVon=bwPlus(von,-tage);
+  var cur=bwFilter(von,bis,stores),prev=bwFilter(pVon,pBis,stores);
+  var S=bwStats(cur),P=bwStats(prev);
+  function vgl(st){return !!BW.erstes[st]&&pVon>=BW.erstes[st];} // Vorzeitraum liegt ganz nach der ersten Bewertung
+  var vglAlle=stores.every(vgl);
+  var schritt=BW.schritt==="auto"?bwSchrittAuto(tage):BW.schritt;
+  var schrittName={tag:"Tag",woche:"Woche",monat:"Monat"}[schritt];
+  var kritik=bwThemen(cur,"kritik"),lob=bwThemen(cur,"lob");
+  var fa=bwFarben();
+
+  // Befund
+  var b1,b2=[];
+  if(!S.n){b1="Keine neuen Bewertungen von "+bwDatum(von)+" bis "+bwDatum(bis)+".";}
+  else{
+    b1=bwN(S.n)+(S.n===1?" neue Bewertung":" neue Bewertungen")+" mit Ø "+bwF(S.avg,2)+" Sternen";
+    if(P.n&&vglAlle){var dd=S.avg-P.avg;b1+=Math.abs(dd)<0.05?", so gut wie im Vorzeitraum ("+bwF(P.avg,2)+").":
+      (dd>0?", besser als im Vorzeitraum ("+bwF(P.avg,2)+").":", schlechter als im Vorzeitraum ("+bwF(P.avg,2)+").");}
+    else b1+=".";
+    if(stores.length>1)stores.forEach(function(st){var s=bwStats(cur.filter(function(r){return r.st===st;}));
+      b2.push("<b>"+BW_ST[st]+"</b> "+bwN(s.n)+(s.n?" · Ø "+bwF(s.avg,2):""));});
+    if(kritik.length)b2.push("Häufigste Kritik: <b>"+bwEsc(kritik[0].thema)+"</b> ("+bwN(kritik[0].n)+" von "+bwN(S.ki)+" ausgewerteten Texten)");
+    else if(BW.kiGeladen&&S.ki)b2.push("Keine wiederkehrende Kritik in "+bwN(S.ki)+" ausgewerteten Texten");
+    b2.push(S.bea?bwN(S.bea)+" von "+bwN(S.n)+" beantwortet":'<span class="bw-warn">Keine davon beantwortet</span>');
+  }
+  var kiAlle=0,txtAlle=0;BW.rows.forEach(function(r){if(r.text){txtAlle++;if(BW.ki[r.id])kiAlle++;}});
+  var meta="Google-Abruf "+(BW.abgerufen?bwDatum(BW.abgerufen)+" "+BW.abgerufen.substring(11,16):"–")+
+    " · "+bwN(BW.rows.length)+" Bewertungen · KI hat "+bwN(kiAlle)+" von "+bwN(txtAlle)+" Texten gelesen"+
+    (vglAlle?" · Vergleich mit "+bwDatum(pVon)+"–"+bwDatum(pBis):" · kein Vergleich mit dem Vorzeitraum (da gab es noch keine Bewertungen)");
+  var presets=[["30","30 Tage"],["90","90 Tage"],["jahr","Dieses Jahr"],["12m","12 Monate"],["alles","Seit Beginn"]];
+  var top='<div class="bw-top"><div><p class="bw-befund">'+bwEsc(b1)+'</p>'+(b2.length?'<p class="bw-befund2">'+b2.join(" · ")+'</p>':'')+
+    '<div class="bw-meta">'+bwEsc(meta)+'</div></div>'+
+    '<div class="bw-chips" role="group" aria-label="Zeitraum"><span class="lbl">Zeitraum</span>'+presets.map(function(p){
+      return'<button class="bw-chip'+(BW.preset===p[0]&&BW.presetVB===von+"|"+bis&&!aktQ?' on':'')+'" onclick="bwPreset(\''+p[0]+'\')">'+p[1]+'</button>';}).join("")+'</div></div>';
+
+  // Store-Karten
+  var karten=stores.map(function(st){
+    var c=cur.filter(function(r){return r.st===st;}),p=prev.filter(function(r){return r.st===st;});
+    var s=bwStats(c),ps=bwStats(p),g=BW.stand[st]||{},v=vgl(st);
+    var asp=BW_BEREICHE.map(function(b){var x=bwBereich(c,b[0]),y=bwBereich(p,b[0]);
+      return'<div><div class="l">'+b[1]+'</div><div class="bw-v">'+(x.n?bwF(x.avg,1):"–")+'</div><div class="d">'+
+        (x.n?bwN(x.n)+" Texte"+(v&&y.n&&x.n>=3?" · "+(x.avg-y.avg>=0.05?'<span class="bw-up">▲</span>':x.avg-y.avg<=-0.05?'<span class="bw-dn">▼</span>':'±')+" "+bwF(y.avg,1)+" vorher":""):(BW.kiGeladen?"nicht erwähnt":"folgt mit KI-Auswertung"))+'</div></div>';}).join("");
+    return'<div class="bw-card"><h3><span class="bw-dot" style="background:var(--bw-'+st.toLowerCase()+')"></span>'+BW_ST[st]+'</h3>'+
+      '<div class="bw-kpis">'+
+      '<div class="bw-kpi"><div class="l">Google-Note gesamt</div><div class="bw-v">'+bwF(g.schnitt,1)+'<small class="bw-star">★</small></div><div class="d">'+bwN(g.anzahl)+' Bewertungen seit Start</div></div>'+
+      '<div class="bw-kpi"><div class="l">Neue Bewertungen</div><div class="bw-v">'+bwN(s.n)+'</div><div class="d">'+(v?bwDelta(s.n,ps.n,0):'<span>kein Vorzeitraum</span>')+'</div></div>'+
+      '<div class="bw-kpi"><div class="l">Ø Sterne im Zeitraum</div><div class="bw-v">'+bwF(s.avg,2)+'</div><div class="d">'+(s.n&&v?bwDelta(s.avg,ps.avg,2):(s.n?'<span>kein Vorzeitraum</span>':"–"))+'</div></div>'+
+      '<div class="bw-kpi"><div class="l">Beantwortet</div><div class="bw-v'+(s.n&&!s.bea?' bw-warn':'')+'">'+(s.n?bwF(s.bea/s.n*100,0)+'<small>%</small>':"–")+'</div><div class="d">'+bwN(s.bea)+' von '+bwN(s.n)+'</div></div>'+
+      '</div><div class="bw-asp" aria-label="Teilnoten aus den Texten">'+asp+'</div></div>';
+  }).join("");
+
+  // Verlauf
+  var per=bwPerioden(von,bis,schritt),idx={};per.forEach(function(p,i){idx[p.key]=i;});
+  var reihen={};stores.forEach(function(st){reihen[st]={n:per.map(function(){return 0;}),s:per.map(function(){return 0;})};});
+  cur.forEach(function(r){var i=idx[bwPeriode(r.datum,schritt)];if(i==null)return;reihen[r.st].n[i]++;reihen[r.st].s[i]+=r.sterne;});
+  // Sterne-Linie: bei Tagesschritt gleitender 7-Tage-Schnitt (einzelne Tage mit 1–2 Bewertungen springen sonst zwischen 1 und 5)
+  var gleitend=schritt==="tag",sReihen={};
+  stores.forEach(function(st){
+    if(!gleitend){sReihen[st]=reihen[st];return;}
+    var tN={},tS={};bwFilter(bwPlus(von,-6),bis,[st]).forEach(function(r){tN[r.datum]=(tN[r.datum]||0)+1;tS[r.datum]=(tS[r.datum]||0)+r.sterne;});
+    sReihen[st]={n:[],s:[]};
+    per.forEach(function(p){var n=0,s=0;for(var j=0;j<7;j++){var d=bwPlus(p.key,-j);n+=tN[d]||0;s+=tS[d]||0;}sReihen[st].n.push(n);sReihen[st].s.push(s);});
+  });
+  var sTitel=gleitend?"Ø Sterne, gleitend über 7 Tage":"Ø Sterne je "+schrittName;
+  var legende=stores.length>1?'<div class="bw-legend">'+stores.map(function(st){return'<span><span class="bw-dot" style="background:var(--bw-'+st.toLowerCase()+')"></span>'+BW_ST[st]+'</span>';}).join("")+'</div>':'';
+  var schritte=[["auto","Auto"],["tag","Tag"],["woche","Woche"],["monat","Monat"]].map(function(s){
+    return'<button class="bw-chip'+(BW.schritt===s[0]?' on':'')+'" onclick="bwSetSchritt(\''+s[0]+'\')">'+s[1]+'</button>';}).join("");
+  var verlauf='<div class="bw-g2">'+
+    '<div class="bw-card"><div class="bw-head"><div><h4>Neue Bewertungen je '+schrittName+'</h4><div class="bw-sub">Anzahl nach Erstellungsdatum</div></div>'+
+    '<div class="bw-chips" role="group" aria-label="Schritt">'+schritte+'</div></div>'+legende+'<div class="bw-chart"><canvas id="bw-c-n" role="img" aria-label="Neue Bewertungen je '+schrittName+'"></canvas></div></div>'+
+    '<div class="bw-card"><h4>'+sTitel+'</h4><div class="bw-sub">'+(gleitend?"Jeder Punkt: Schnitt der Bewertungen der letzten 7 Tage":"Durchschnitt der neuen Bewertungen je "+schrittName)+'; blass, wenn weniger als 3 Bewertungen dahinterstehen</div>'+legende+
+    '<div class="bw-chart"><canvas id="bw-c-s" role="img" aria-label="'+sTitel+'"></canvas></div></div></div>';
+
+  // Bereiche (Teilnoten) mit Verlauf
+  var aspZeilen=BW_BEREICHE.map(function(b){
+    var zellen=stores.map(function(st){
+      var c=cur.filter(function(r){return r.st===st;}),x=bwBereich(c,b[0]);
+      return'<td>'+(x.n?'<span class="bw-num">'+bwF(x.avg,1)+'</span><small>'+bwN(x.n)+' Texte · '+bwF(x.neg/x.n*100,0)+' % negativ</small>':'<span class="bw-hinweis">–</span>')+'</td>';}).join("");
+    var spark=per.map(function(p){var s=0,n=0;cur.forEach(function(r){if(bwPeriode(r.datum,schritt)!==p.key)return;var k=BW.ki[r.id];if(k&&k[b[0]]){s+=k[b[0]];n++;}});return n?s/n:null;});
+    return'<tr><td>'+b[1]+'</td>'+zellen+'<td>'+bwSpark(spark)+'</td></tr>';
+  }).join("");
+  var bereiche='<div class="bw-card"><h4>Essen, Service und Ambiente</h4><div class="bw-sub">Note 1–5, aus dem Text gelesen; zählt nur, wo der Text den Bereich erwähnt</div>'+
+    (BW.kiGeladen?'<table class="bw-aspt"><thead><tr><th>Bereich</th>'+stores.map(function(st){return'<th>'+BW_ST[st]+'</th>';}).join("")+'<th>Verlauf</th></tr></thead><tbody>'+aspZeilen+'</tbody></table>':
+      '<div class="bw-leer">Die KI hat die Texte noch nicht gelesen. Sobald der Schlüssel im Bewertungs-Script steht, füllt sich das hier.</div>')+'</div>';
+
+  // Sterne-Verteilung
+  var vert='<div class="bw-card"><h4>Verteilung der Sterne</h4><div class="bw-sub">Anteil der neuen Bewertungen im Zeitraum</div><div class="bw-dist">'+stores.map(function(st){
+    var c=cur.filter(function(r){return r.st===st;}),n=c.length;
+    var rows=[5,4,3,2,1].map(function(k){var m=c.filter(function(r){return r.sterne===k;}).length,pct=n?m/n*100:0;
+      return'<div class="bw-row"><div class="name">'+k+' <span class="bw-star">★</span></div><div class="bw-bar"><i class="'+st.toLowerCase()+'" style="width:'+pct.toFixed(1)+'%"></i></div><div class="n">'+bwF(pct,0)+' %<small>'+bwN(m)+'</small></div></div>';}).join("");
+    return'<div><h5><span class="bw-dot" style="background:var(--bw-'+st.toLowerCase()+')"></span>'+BW_ST[st]+'</h5><div class="bw-rows">'+rows+'</div></div>';}).join("")+'</div></div>';
+
+  // Themen
+  function themenBox(liste,art){
+    var titel=art==="kritik"?"Was kritisiert wird":"Was gelobt wird";
+    var max=liste.length?liste[0].n:1;
+    var rows=liste.slice(0,10).map(function(t){
+      return'<div class="bw-row klick" role="button" tabindex="0" onclick="bwThemaWahl(\''+(art==="kritik"?"k:":"l:")+bwEsc(t.thema).replace(/'/g,"\\'")+'\')" onkeydown="if(event.key===\'Enter\')this.click()">'+
+        '<div class="name">'+bwEsc(t.thema)+'<small>'+t.bereich+'</small></div><div class="bw-bar"><i class="'+(art==="kritik"?"neg":"pos")+'" style="width:'+(t.n/max*100).toFixed(1)+'%"></i></div>'+
+        '<div class="n">'+bwN(t.n)+'<small>'+bwF(S.ki?t.n/S.ki*100:0,0)+' % · Ø '+bwF(t.sterne,1)+' ★</small></div></div>';}).join("");
+    return'<div class="bw-card"><h4>'+titel+'</h4><div class="bw-sub">Anzahl Texte · Anteil an '+bwN(S.ki)+' ausgewerteten Texten · Ø Sterne dieser Bewertungen. Klick zeigt die Texte.</div>'+
+      (rows?'<div class="bw-rows">'+rows+'</div>':'<div class="bw-leer">'+(BW.kiGeladen?(S.ki?"Nichts in diesem Zeitraum.":"Keine ausgewerteten Texte im Zeitraum."):"Noch keine KI-Auswertung.")+'</div>')+'</div>';
+  }
+  var themen='<div class="bw-g2">'+themenBox(kritik,"kritik")+themenBox(lob,"lob")+'</div>';
+
+  // KI-Auswertung
+  var kontextLabel=bwDatum(von)+"–"+bwDatum(bis)+" · "+stores.map(function(s){return BW_ST[s];}).join(" + ");
+  var aiInhalt="";
+  if(BW.ai.laeuft)aiInhalt='<div class="bw-ki">Claude liest die Bewertungen … das dauert etwa eine halbe Minute.</div>';
+  else if(BW.ai.fehler)aiInhalt='<div class="bw-ki"><b>Hat nicht geklappt:</b> '+bwEsc(BW.ai.fehler)+'</div>';
+  else if(BW.ai.text)aiInhalt='<div class="bw-ki">'+(BW.ai.fuer!==kontextLabel?'<p class="bw-hinweis">Gilt für '+bwEsc(BW.ai.fuer)+'. Für den aktuellen Filter neu erstellen.</p>':'')+bwKiHtml(BW.ai.text)+'</div>';
+  var kiBox='<div class="bw-card ki-analyse-box"><div class="bw-head"><div><h4>KI-Auswertung der Texte</h4><div class="bw-sub">Claude fasst zusammen, was Gäste im gewählten Zeitraum schreiben, mit Häufigkeiten aus den Zahlen oben. Bis 120 Texte, kritische zuerst.</div></div>'+
+    '<button class="bw-btn" onclick="bwKiAnalyse()"'+(BW.ai.laeuft||!S.txt?' disabled':'')+'>'+(BW.ai.text&&BW.ai.fuer===kontextLabel?"Neu erstellen":"Auswertung erstellen")+'</button></div>'+aiInhalt+'</div>';
+
+  // Liste
+  var themenOpt='<option value="">Alle Themen</option><optgroup label="Kritik an">'+BW_THEMEN.map(function(t){return'<option value="k:'+bwEsc(t[0])+'">'+bwEsc(t[0])+'</option>';}).join("")+
+    '</optgroup><optgroup label="Lob für">'+BW_THEMEN.map(function(t){return'<option value="l:'+bwEsc(t[0])+'">'+bwEsc(t[0])+'</option>';}).join("")+'</optgroup>';
+  var liste='<div class="bw-card" id="bw-lesen"><h4>Bewertungen lesen</h4><div class="bw-sub">Originaltext, neueste zuerst. Klick auf einen Text zeigt ihn ganz.</div>'+
+    '<div class="bw-filter"><div class="bw-chips" role="group" aria-label="Sterne" id="bw-f-sterne"></div>'+
+    '<select class="bw-in" id="bw-f-thema" aria-label="Thema" onchange="BW.f.thema=this.value;BW.f.n=30;bwListe()">'+themenOpt+'</select>'+
+    '<select class="bw-in" id="bw-f-sort" aria-label="Sortierung" onchange="BW.f.sort=this.value;bwListe()"><option value="neu">Neueste zuerst</option><option value="schlecht">Schlechteste zuerst</option></select>'+
+    '<input class="bw-in such" id="bw-f-q" type="search" placeholder="Im Text suchen, z. B. kalt" aria-label="Im Text suchen" oninput="clearTimeout(BW.qt);var v=this.value;BW.qt=setTimeout(function(){BW.f.q=v;BW.f.n=30;bwListe();},200)">'+
+    '<div class="bw-chips" id="bw-f-opt"></div></div><div id="bw-liste"></div></div>';
+
+  // Quellen und Grenzen (Prüfung: Zeilen im Sheet je Laden = Googles Gesamtzahl)
+  var pruef=["MD","RS"].map(function(st){var n=BW.rows.filter(function(r){return r.st===st;}).length,g=(BW.stand[st]||{}).anzahl;
+    return BW_ST[st]+" "+bwN(n)+" von "+(g==null?"–":bwN(g))+(g!=null&&n===g?" ✓":" (Abweichung "+(g==null?"–":bwN(n-g))+")");}).join(" · ");
+  var quellen='<div class="bw-card"><details class="bw-quellen"><summary>Quellen, Rechenweg und Grenzen</summary><ul>'+
+    '<li><b>Bewertungen und Google-Note:</b> Google Business Profile, täglicher Abruf um ca. 7 Uhr durch das Script „BBN Google-Bewertungen“ (BI-Tabs 27 und 28). Die Google-Note gesamt ist Googles eigener Schnitt über alle Bewertungen seit Start.</li>'+
+    '<li><b>Zeitraum:</b> zählt nach dem Tag, an dem die Bewertung geschrieben wurde. Ändert ein Gast seine Bewertung, gelten die neuen Sterne am alten Datum. Gelöschte Bewertungen fehlen auch rückwirkend. Wochentagsfilter gilt, Uhrzeitfilter nicht.</li>'+
+    '<li><b>Essen, Service, Ambiente:</b> Google gibt über die Schnittstelle keine Teilnoten heraus. Claude (Modell Opus 5.5) liest jeden Text und gibt je Bereich eine Note 1–5, nur wenn der Text den Bereich erwähnt (BI-Tab 29). „Negativ“ heißt Note 1 oder 2.</li>'+
+    '<li><b>Themen:</b> feste Liste mit 18 Themen; ein Text kann mehrere Themen loben oder kritisieren. Bewertungen ohne Text zählen bei Anzahl und Sternen, nicht bei Bereichen und Themen.</li>'+
+    '<li><b>Vorzeitraum:</b> gleich viele Tage direkt vor dem gewählten Zeitraum. Liegt er vor der ersten Bewertung eines Ladens, gibt es keinen Vergleich.</li>'+
+    '<li><b>Prüfung:</b> Bewertungen im BI-Sheet gegen Googles Gesamtzahl: '+bwEsc(pruef)+'. Stichprobe von 20 KI-Auswertungen am 15.12.2026 gegen die Texte gelesen: Noten und Themen passen.</li>'+
+    '<li><b>KI-Auswertung (Knopf):</b> nutzt den KI-Schlüssel des Cockpits, schickt die Zahlen oben und bis zu 120 gekürzte Texte an Claude, kostet etwa 10 Cent je Auswertung.</li>'+
+    '</ul><p style="margin:14px 0 4px"><b>Noch unsicher</b></p><ul>'+
+    '<li>Die KI-Noten sind gelesen, nicht gemessen. Bei gemischten Texten kann dasselbe Thema gelobt und kritisiert werden und zählt dann in beiden Listen.</li>'+
+    '<li>Seit dem 20.07.2024 hat niemand auf Google geantwortet. Ob und wer künftig antwortet, ist offen.</li>'+
+    '</ul></details></div>';
+
+  // Zeitraum ohne Bewertungen: Hinweis statt leerer Diagramme
+  var kurz=tage<=7&&S.n<5?'<div class="bw-card"><div class="bw-leer">Im gewählten Zeitraum gibt es '+(S.n?"nur "+bwN(S.n)+" Bewertung"+(S.n===1?"":"en"):"keine Bewertungen")+'. Für Verlauf und Themen einen längeren Zeitraum wählen: '+
+    '<button class="bw-link" onclick="bwPreset(\'30\')">30 Tage</button> · <button class="bw-link" onclick="bwPreset(\'90\')">90 Tage</button> · <button class="bw-link" onclick="bwPreset(\'jahr\')">dieses Jahr</button></div></div>':'';
+
+  BW.kontext={von:von,bis:bis,pVon:pVon,pBis:pBis,stores:stores,cur:cur,S:S,P:P,kritik:kritik,lob:lob,label:kontextLabel};
+  el.innerHTML=top+'<div class="bw-stores">'+karten+'</div>'+kurz+verlauf+'<div class="bw-g2">'+bereiche+vert+'</div>'+themen+kiBox+liste+quellen;
+  document.getElementById("bw-f-thema").value=BW.f.thema;
+  document.getElementById("bw-f-sort").value=BW.f.sort;
+  document.getElementById("bw-f-q").value=BW.f.q;
+  bwListe();
+
+  // Diagramme
+  if(typeof Chart==="undefined")return;
+  dc("bw-c-n");dc("bw-c-s");
+  var eng=el.clientWidth<560,punkt=per.length>45?0:(per.length>20||eng?3:4);
+  var achsen=function(extra){return Object.assign({x:{ticks:{color:fa.tick,font:{size:10},maxRotation:0,autoSkip:true,maxTicksLimit:eng?6:12},grid:{display:false}},
+    y:{ticks:{color:fa.tick,font:{size:10},precision:0},grid:{color:fa.grid},border:{display:false}}},extra||{});};
+  var tip={mode:"index",intersect:false,backgroundColor:"rgba(17,20,28,0.92)",titleColor:"#fff",bodyColor:"#e5e7eb",padding:10,boxPadding:4};
+  charts["bw-c-n"]=new Chart(document.getElementById("bw-c-n"),{type:"bar",
+    data:{labels:per.map(function(p){return p.label;}),datasets:stores.map(function(st){return{label:BW_ST[st],data:reihen[st].n,backgroundColor:fa[st],borderRadius:4,borderSkipped:"start",maxBarThickness:26,categoryPercentage:0.8,barPercentage:0.9};})},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:tip},scales:achsen()}});
+  var minAvg=5;stores.forEach(function(st){sReihen[st].n.forEach(function(n,i){if(n){var a=sReihen[st].s[i]/n;if(a<minAvg)minAvg=a;}});});
+  charts["bw-c-s"]=new Chart(document.getElementById("bw-c-s"),{type:"line",
+    data:{labels:per.map(function(p){return p.label;}),datasets:stores.map(function(st){
+      var r=sReihen[st];return{label:BW_ST[st],data:r.n.map(function(n,i){return n?Math.round(r.s[i]/n*100)/100:null;}),bwN:r.n,
+        borderColor:fa[st],backgroundColor:fa[st],borderWidth:2,cubicInterpolationMode:"monotone",spanGaps:true,clip:false,
+        pointRadius:r.n.map(function(n){return n?punkt:0;}),pointHoverRadius:6,pointHitRadius:8,
+        pointBackgroundColor:r.n.map(function(n){return n>=3?fa[st]:fa[st]+"55";}),pointBorderColor:r.n.map(function(n){return n>=3?fa[st]:fa[st]+"55";})};})},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false},tooltip:Object.assign({},tip,{callbacks:{label:function(c){var n=c.dataset.bwN[c.dataIndex];
+        return c.dataset.label+": "+(c.parsed.y==null?"–":bwF(c.parsed.y,2)+" ★")+" ("+n+(n===1?" Bewertung":" Bewertungen")+(gleitend?" in 7 Tagen)":")");}}})},
+      scales:achsen({y:{min:Math.max(1,Math.floor((minAvg-0.3)*2)/2),max:5,ticks:{color:fa.tick,font:{size:10},stepSize:0.5,callback:function(v){return bwF(v,1);}},grid:{color:fa.grid},border:{display:false}}})}});
+}
+
+function bwKiHtml(t){ // **fett**, Überschriftszeilen, Listen mit Bindestrich
+  var out="",ul=false;
+  bwEsc(t).split("\n").forEach(function(z){
+    z=z.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/^\s*#+\s*/,"");
+    if(/^\s*[-•*]\s+/.test(z)){if(!ul){out+="<ul>";ul=true;}out+="<li>"+z.replace(/^\s*[-•*]\s+/,"")+"</li>";return;}
+    if(ul){out+="</ul>";ul=false;}
+    if(!z.trim())return;
+    out+=/^<b>[^<]*<\/b>:?$/.test(z.trim())?"<h5>"+z.trim()+"</h5>":"<p>"+z+"</p>";
+  });
+  if(ul)out+="</ul>";
+  return out;
+}
+
+function bwThemaWahl(v){
+  BW.f.thema=v;BW.f.n=30;
+  var s=document.getElementById("bw-f-thema");if(s)s.value=v;
+  bwListe();
+  var l=document.getElementById("bw-lesen");if(l)l.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function bwSetF(k,v){BW.f[k]=v;BW.f.n=30;bwListe();}
+
+function bwListe(){
+  var box=document.getElementById("bw-liste");if(!box||!BW.kontext)return;
+  var f=BW.f;
+  document.getElementById("bw-f-sterne").innerHTML='<span class="lbl">Sterne</span>'+[[0,"Alle"],[5,"5"],[4,"4"],[3,"3"],[2,"2"],[1,"1"]].map(function(s){
+    return'<button class="bw-chip'+(f.sterne===s[0]?' on':'')+'" onclick="bwSetF(\'sterne\','+s[0]+')">'+s[1]+(s[0]?" ★":"")+'</button>';}).join("");
+  document.getElementById("bw-f-opt").innerHTML='<button class="bw-chip'+(f.text?' on':'')+'" aria-pressed="'+f.text+'" onclick="bwSetF(\'text\','+(!f.text)+')">Nur mit Text</button>'+
+    '<button class="bw-chip'+(f.offen?' on':'')+'" aria-pressed="'+f.offen+'" onclick="bwSetF(\'offen\','+(!f.offen)+')">Nur unbeantwortet</button>';
+  var q=f.q.trim().toLowerCase(),art=f.thema.substring(0,1),thema=f.thema.substring(2);
+  var rows=BW.kontext.cur.filter(function(r){
+    if(f.sterne&&r.sterne!==f.sterne)return false;
+    if(f.text&&!r.text)return false;
+    if(f.offen&&r.beantwortet)return false;
+    if(f.thema){var k=BW.ki[r.id];if(!k||(art==="k"?k.kritik:k.lob).indexOf(thema)<0)return false;}
+    if(q&&r.text.toLowerCase().indexOf(q)<0&&r.name.toLowerCase().indexOf(q)<0)return false;
+    return true;
+  });
+  rows.sort(f.sort==="schlecht"?function(a,b){return a.sterne-b.sterne||(a.ts<b.ts?1:-1);}:function(a,b){return a.ts<b.ts?1:-1;});
+  var zeig=rows.slice(0,f.n);
+  var info=bwN(rows.length)+(rows.length===1?" Bewertung":" Bewertungen")+(f.thema?" mit "+(art==="k"?"Kritik an ":"Lob für ")+thema:"")+(rows.length>zeig.length?" · zeige "+bwN(zeig.length):"");
+  if(!rows.length){box.innerHTML='<p class="bw-zahl">'+bwEsc(info)+'</p><div class="bw-leer">Keine Bewertung passt zu diesen Filtern.</div>';return;}
+  box.innerHTML='<p class="bw-zahl">'+bwEsc(info)+'</p><div class="bw-list">'+zeig.map(function(r){
+    var k=BW.ki[r.id],tags="";
+    if(k&&!k.abgelehnt){
+      BW_BEREICHE.forEach(function(b){if(k[b[0]])tags+='<span class="bw-tag">'+b[1]+' '+k[b[0]]+'</span>';});
+      k.lob.forEach(function(t){tags+='<span class="bw-tag pos">+ '+bwEsc(t)+'</span>';});
+      k.kritik.forEach(function(t){tags+='<span class="bw-tag neg">− '+bwEsc(t)+'</span>';});
+    }
+    var zeigUeb=r.ueb&&!(k&&k.sprache==="de");
+    return'<div class="bw-rev"><div class="kopf">'+bwSterne(r.sterne)+'<span><span class="bw-dot" style="background:var(--bw-'+r.st.toLowerCase()+');width:8px;height:8px"></span> '+BW_ST[r.st]+'</span><span>'+bwDatum(r.datum)+'</span><span>'+bwEsc(r.name||"Anonym")+'</span>'+(r.beantwortet?'<span>beantwortet</span>':'')+'</div>'+
+      (r.orig?'<div class="txt" title="Klick zeigt den ganzen Text" onclick="this.classList.toggle(\'offen\')">'+bwEsc(r.orig)+'</div>':'<div class="leer">Nur Sterne, kein Text</div>')+
+      (zeigUeb?'<details><summary>Google-Übersetzung</summary>'+bwEsc(r.ueb)+'</details>':'')+
+      (k&&k.kurz?'<div class="kurz">KI: '+bwEsc(k.kurz)+'</div>':'')+
+      (tags?'<div class="bw-tags">'+tags+'</div>':'')+
+      (r.antwort?'<div class="antw"><b>Antwort:</b> '+bwEsc(r.antwort)+'</div>':'')+'</div>';
+  }).join("")+'</div>'+(rows.length>zeig.length?'<div class="bw-mehr"><button class="bw-chip" onclick="BW.f.n+=30;bwListe()">30 weitere zeigen</button></div>':'');
+}
+
+function bwKiAnalyse(){
+  var K=BW.kontext;if(!K)return;
+  var key=localStorage.getItem("bbn_ai_key")||"";
+  if(!key){BW.ai={text:"",laeuft:false,fehler:"Kein KI-Schlüssel im Cockpit hinterlegt (oben Knopf „🤖 API Key“).",fuer:K.label};bwZeichnen();return;}
+  function z(s){return s.n?s.n+" neue Bewertungen, Ø "+bwF(s.avg,2)+" Sterne, "+s.txt+" mit Text, "+s.bea+" beantwortet":"keine neuen Bewertungen";}
+  var zahlen=["Zeitraum: "+bwDatum(K.von)+" bis "+bwDatum(K.bis)+" (Vorzeitraum "+bwDatum(K.pVon)+" bis "+bwDatum(K.pBis)+")"];
+  K.stores.forEach(function(st){
+    var c=K.cur.filter(function(r){return r.st===st;});
+    var p=bwFilter(K.pVon,K.pBis,[st]);
+    var g=BW.stand[st]||{};
+    zahlen.push(BW_ST[st]+": "+z(bwStats(c))+". "+(K.pVon>=(BW.erstes[st]||"9")?"Vorzeitraum: "+z(bwStats(p)):"Kein Vorzeitraum (da gab es noch keine Bewertungen)")+". Google-Note gesamt "+bwF(g.schnitt,1)+" aus "+bwN(g.anzahl)+" Bewertungen.");
+    zahlen.push(BW_ST[st]+" Teilnoten aus den Texten: "+BW_BEREICHE.map(function(b){var x=bwBereich(c,b[0]);return b[1]+" "+(x.n?bwF(x.avg,1)+" (n "+x.n+", "+x.neg+" negativ)":"nicht erwähnt");}).join(", ")+".");
+  });
+  zahlen.push("Ausgewertete Texte im Zeitraum: "+K.S.ki+".");
+  zahlen.push("Kritik (Anzahl Texte, Ø Sterne dieser Bewertungen): "+(K.kritik.map(function(t){return t.thema+" "+t.n+" (Ø "+bwF(t.sterne,1)+")";}).join("; ")||"keine"));
+  zahlen.push("Lob (Anzahl Texte): "+(K.lob.map(function(t){return t.thema+" "+t.n;}).join("; ")||"keins"));
+  var mitText=K.cur.filter(function(r){return r.orig;});
+  var kritisch=mitText.filter(function(r){var k=BW.ki[r.id];return r.sterne<=3||(k&&k.kritik.length);});
+  var rest=mitText.filter(function(r){return kritisch.indexOf(r)<0;});
+  var auswahl=kritisch.slice(0,80).concat(rest).slice(0,120);
+  var texte=auswahl.map(function(r,i){var k=BW.ki[r.id];
+    return"["+(i+1)+"] "+BW_ST[r.st]+" · "+bwDatum(r.datum)+" · "+r.sterne+" Sterne"+(k&&k.kritik.length?" · Kritik: "+k.kritik.join(", "):"")+"\n"+r.orig.substring(0,350);}).join("\n\n");
+  var sys="Du bist Gäste-Analyst für bang bang noodles, ein Restaurant für handgezogene chinesische Biang-Biang-Nudeln in Berlin "+
+    "(Läden Mehringdamm in Kreuzberg und Rosenthaler Straße in Mitte). Schreib auf Deutsch, kurz und in Alltagssprache für die Betreiber. "+
+    "Für Häufigkeiten nimm die mitgelieferten Zahlen, oder zähle in den mitgelieferten Texten genau nach und nenne die Basis, zum Beispiel „3 von 4 Texten, die den Service erwähnen“. "+
+    "Erfinde keine Zahlen. Nenne keine Namen von Gästen oder Mitarbeitenden. "+
+    "Gliedere so, jede Überschrift fett: **Kurz gesagt** (zwei Sätze), **Was gelobt wird**, **Was stört**, "+(K.stores.length>1?"**Mehringdamm und Rosenthaler im Vergleich**, ":"")+
+    "**Zusammenhänge** (was mit schlechten Sternen einhergeht), **Drei Maßnahmen** (konkret, als Liste mit Bindestrich). Höchstens 300 Wörter.";
+  var user="Zahlen aus dem Cockpit (vom Code berechnet):\n- "+zahlen.join("\n- ")+"\n\nTexte ("+auswahl.length+" von "+mitText.length+" mit Text, kritische zuerst, gekürzt):\n\n"+texte;
+  BW.ai={text:"",laeuft:true,fehler:"",fuer:K.label};bwZeichnen();
+  fetch("https://api.anthropic.com/v1/messages",{method:"POST",
+    headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2026-10-21",
+      "anthropic-beta":"server-side-fallback-2026-07-01","anthropic-dangerous-direct-browser-access":"true"},
+    body:JSON.stringify({model:"claude-opus-5-5",max_tokens:8000,output_config:{effort:"medium"},fallbacks:"default",
+      system:sys,messages:[{role:"user",content:user}]})})
+  .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error((d.error&&d.error.message)||"HTTP "+r.status);return d;});})
+  .then(function(d){
+    if(d.stop_reason==="refusal")throw new Error("Claude hat die Anfrage abgelehnt.");
+    var t=(d.content||[]).filter(function(c){return c.type==="text";}).map(function(c){return c.text;}).join("\n").trim();
+    BW.ai={text:t||"Keine Antwort erhalten.",laeuft:false,fehler:"",fuer:K.label};bwZeichnen();
+  })
+  .catch(function(e){BW.ai={text:"",laeuft:false,fehler:e.message,fuer:K.label};bwZeichnen();});
+}
+
 function renderAll(){
   renderOverview();
   renderUmsatz();
@@ -2921,6 +3515,7 @@ function renderAll(){
   renderLieferando();
   renderZielJan();
   renderVerfuegbarkeit();
+  try{renderBewertungen();}catch(e){console.warn("Bewertungen:",e);}
 }
 
 // ============================================================
