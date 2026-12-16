@@ -3197,17 +3197,6 @@ function bwSpark(werte){
   return'<svg class="bw-spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts.join(" ")+'" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';
 }
 function bwSterne(n){return'<span class="sterne" aria-label="'+n+' von 5 Sternen">'+"★".repeat(n)+'<span class="aus">'+"★".repeat(5-n)+'</span></span>';}
-function bwPreset(k){
-  var heute=toISODateLocal(new Date()),von;
-  if(k==="30")von=bwPlus(heute,-29);
-  else if(k==="90")von=bwPlus(heute,-89);
-  else if(k==="jahr")von=heute.substring(0,4)+"-01-01";
-  else if(k==="12m")von=bwPlus(heute,-364);
-  else von=BW.rows.reduce(function(m,r){return r.datum<m?r.datum:m;},heute);
-  document.getElementById("von").value=von;document.getElementById("bis").value=heute;
-  BW.preset=k;BW.presetVB=von+"|"+heute;clearQuick();applyFilter();
-}
-function bwSetSchritt(s){BW.schritt=s;bwZeichnen();}
 
 // Aufruf aus renderAll (nach „Anwenden“): angewandten Filter merken, damit Klicks im Tab
 // nicht mit noch nicht angewandten Datumsfeldern rechnen.
@@ -3231,34 +3220,27 @@ function bwZeichnen(){
   var S=bwStats(cur),P=bwStats(prev);
   function vgl(st){return !!BW.erstes[st]&&pVon>=BW.erstes[st];} // Vorzeitraum liegt ganz nach der ersten Bewertung
   var vglAlle=stores.every(vgl);
-  var schritt=BW.schritt==="auto"?bwSchrittAuto(tage):BW.schritt;
+  var schritt="tag"; // Verlauf immer je Tag über den oberen Datumsfilter (Kurosh 16.12.)
+  var sparkSchritt=bwSchrittAuto(tage); // Mini-Verläufe der Bereiche bleiben gröber, Teilnoten sind dünn
   var schrittName={tag:"Tag",woche:"Woche",monat:"Monat"}[schritt];
   var kritik=bwThemen(cur,"kritik"),lob=bwThemen(cur,"lob");
   var fa=bwFarben();
 
   // Befund
-  var b1,b2=[];
+  var b1;
   if(!S.n){b1="Keine neuen Bewertungen von "+bwDatum(von)+" bis "+bwDatum(bis)+".";}
   else{
     b1=bwN(S.n)+(S.n===1?" neue Bewertung":" neue Bewertungen")+" mit Ø "+bwF(S.avg,2)+" Sternen";
     if(P.n&&vglAlle){var dd=S.avg-P.avg;b1+=Math.abs(dd)<0.05?", so gut wie im Vorzeitraum ("+bwF(P.avg,2)+").":
       (dd>0?", besser als im Vorzeitraum ("+bwF(P.avg,2)+").":", schlechter als im Vorzeitraum ("+bwF(P.avg,2)+").");}
     else b1+=".";
-    if(stores.length>1)stores.forEach(function(st){var s=bwStats(cur.filter(function(r){return r.st===st;}));
-      b2.push("<b>"+BW_ST[st]+"</b> "+bwN(s.n)+(s.n?" · Ø "+bwF(s.avg,2):""));});
-    if(kritik.length)b2.push("Häufigste Kritik: <b>"+bwEsc(kritik[0].thema)+"</b> ("+bwN(kritik[0].n)+" von "+bwN(S.ki)+" ausgewerteten Texten)");
-    else if(BW.kiGeladen&&S.ki)b2.push("Keine wiederkehrende Kritik in "+bwN(S.ki)+" ausgewerteten Texten");
-    b2.push(S.bea?bwN(S.bea)+" von "+bwN(S.n)+" beantwortet":'<span class="bw-warn">Keine davon beantwortet</span>');
   }
   var kiAlle=0,txtAlle=0;BW.rows.forEach(function(r){if(r.text){txtAlle++;if(BW.ki[r.id])kiAlle++;}});
   var meta="Google-Abruf "+(BW.abgerufen?bwDatum(BW.abgerufen)+" "+BW.abgerufen.substring(11,16):"–")+
     " · "+bwN(BW.rows.length)+" Bewertungen · KI hat "+bwN(kiAlle)+" von "+bwN(txtAlle)+" Texten gelesen"+
     (vglAlle?" · Vergleich mit "+bwDatum(pVon)+"–"+bwDatum(pBis):" · kein Vergleich mit dem Vorzeitraum (da gab es noch keine Bewertungen)");
-  var presets=[["30","30 Tage"],["90","90 Tage"],["jahr","Dieses Jahr"],["12m","12 Monate"],["alles","Seit Beginn"]];
-  var top='<div class="bw-top"><div><p class="bw-befund">'+bwEsc(b1)+'</p>'+(b2.length?'<p class="bw-befund2">'+b2.join(" · ")+'</p>':'')+
-    '<div class="bw-meta">'+bwEsc(meta)+'</div></div>'+
-    '<div class="bw-chips" role="group" aria-label="Zeitraum"><span class="lbl">Zeitraum</span>'+presets.map(function(p){
-      return'<button class="bw-chip'+(BW.preset===p[0]&&BW.presetVB===von+"|"+bis&&!aktQ?' on':'')+'" onclick="bwPreset(\''+p[0]+'\')">'+p[1]+'</button>';}).join("")+'</div></div>';
+  var top='<div class="bw-top"><div><p class="bw-befund">'+bwEsc(b1)+'</p>'+
+    '<div class="bw-meta">'+bwEsc(meta)+'</div></div></div>';
 
   // Store-Karten
   var karten=stores.map(function(st){
@@ -3272,11 +3254,11 @@ function bwZeichnen(){
       '<div class="bw-kpi"><div class="l">Google-Note gesamt</div><div class="bw-v">'+bwF(g.schnitt,1)+'<small class="bw-star">★</small></div><div class="d">'+bwN(g.anzahl)+' Bewertungen seit Start</div></div>'+
       '<div class="bw-kpi"><div class="l">Neue Bewertungen</div><div class="bw-v">'+bwN(s.n)+'</div><div class="d">'+(v?bwDelta(s.n,ps.n,0):'<span>kein Vorzeitraum</span>')+'</div></div>'+
       '<div class="bw-kpi"><div class="l">Ø Sterne im Zeitraum</div><div class="bw-v">'+bwF(s.avg,2)+'</div><div class="d">'+(s.n&&v?bwDelta(s.avg,ps.avg,2):(s.n?'<span>kein Vorzeitraum</span>':"–"))+'</div></div>'+
-      '<div class="bw-kpi"><div class="l">Beantwortet</div><div class="bw-v'+(s.n&&!s.bea?' bw-warn':'')+'">'+(s.n?bwF(s.bea/s.n*100,0)+'<small>%</small>':"–")+'</div><div class="d">'+bwN(s.bea)+' von '+bwN(s.n)+'</div></div>'+
       '</div><div class="bw-asp" aria-label="Teilnoten aus den Texten">'+asp+'</div></div>';
   }).join("");
 
   // Verlauf
+  var sPer=bwPerioden(von,bis,sparkSchritt);
   var per=bwPerioden(von,bis,schritt),idx={};per.forEach(function(p,i){idx[p.key]=i;});
   var reihen={};stores.forEach(function(st){reihen[st]={n:per.map(function(){return 0;}),s:per.map(function(){return 0;})};});
   cur.forEach(function(r){var i=idx[bwPeriode(r.datum,schritt)];if(i==null)return;reihen[r.st].n[i]++;reihen[r.st].s[i]+=r.sterne;});
@@ -3290,11 +3272,9 @@ function bwZeichnen(){
   });
   var sTitel=gleitend?"Ø Sterne, gleitend über 7 Tage":"Ø Sterne je "+schrittName;
   var legende=stores.length>1?'<div class="bw-legend">'+stores.map(function(st){return'<span><span class="bw-dot" style="background:var(--bw-'+st.toLowerCase()+')"></span>'+BW_ST[st]+'</span>';}).join("")+'</div>':'';
-  var schritte=[["auto","Auto"],["tag","Tag"],["woche","Woche"],["monat","Monat"]].map(function(s){
-    return'<button class="bw-chip'+(BW.schritt===s[0]?' on':'')+'" onclick="bwSetSchritt(\''+s[0]+'\')">'+s[1]+'</button>';}).join("");
   var verlauf='<div class="bw-g2">'+
     '<div class="bw-card"><div class="bw-head"><div><h4>Neue Bewertungen je '+schrittName+'</h4><div class="bw-sub">Anzahl nach Erstellungsdatum</div></div>'+
-    '<div class="bw-chips" role="group" aria-label="Schritt">'+schritte+'</div></div>'+legende+'<div class="bw-chart"><canvas id="bw-c-n" role="img" aria-label="Neue Bewertungen je '+schrittName+'"></canvas></div></div>'+
+    '</div>'+legende+'<div class="bw-chart"><canvas id="bw-c-n" role="img" aria-label="Neue Bewertungen je '+schrittName+'"></canvas></div></div>'+
     '<div class="bw-card"><h4>'+sTitel+'</h4><div class="bw-sub">'+(gleitend?"Jeder Punkt: Schnitt der Bewertungen der letzten 7 Tage":"Durchschnitt der neuen Bewertungen je "+schrittName)+'; blass, wenn weniger als 3 Bewertungen dahinterstehen</div>'+legende+
     '<div class="bw-chart"><canvas id="bw-c-s" role="img" aria-label="'+sTitel+'"></canvas></div></div></div>';
 
@@ -3303,7 +3283,7 @@ function bwZeichnen(){
     var zellen=stores.map(function(st){
       var c=cur.filter(function(r){return r.st===st;}),x=bwBereich(c,b[0]);
       return'<td>'+(x.n?'<span class="bw-num">'+bwF(x.avg,1)+'</span><small>'+bwN(x.n)+' Texte · '+bwF(x.neg/x.n*100,0)+' % negativ</small>':'<span class="bw-hinweis">–</span>')+'</td>';}).join("");
-    var spark=per.map(function(p){var s=0,n=0;cur.forEach(function(r){if(bwPeriode(r.datum,schritt)!==p.key)return;var k=BW.ki[r.id];if(k&&k[b[0]]){s+=k[b[0]];n++;}});return n?s/n:null;});
+    var spark=sPer.map(function(p){var s=0,n=0;cur.forEach(function(r){if(bwPeriode(r.datum,sparkSchritt)!==p.key)return;var k=BW.ki[r.id];if(k&&k[b[0]]){s+=k[b[0]];n++;}});return n?s/n:null;});
     return'<tr><td>'+b[1]+'</td>'+zellen+'<td>'+bwSpark(spark)+'</td></tr>';
   }).join("");
   var bereiche='<div class="bw-card"><h4>Essen, Service und Ambiente</h4><div class="bw-sub">Note 1–5, aus dem Text gelesen; zählt nur, wo der Text den Bereich erwähnt</div>'+
@@ -3366,8 +3346,7 @@ function bwZeichnen(){
     '</ul></details></div>';
 
   // Zeitraum ohne Bewertungen: Hinweis statt leerer Diagramme
-  var kurz=tage<=7&&S.n<5?'<div class="bw-card"><div class="bw-leer">Im gewählten Zeitraum gibt es '+(S.n?"nur "+bwN(S.n)+" Bewertung"+(S.n===1?"":"en"):"keine Bewertungen")+'. Für Verlauf und Themen einen längeren Zeitraum wählen: '+
-    '<button class="bw-link" onclick="bwPreset(\'30\')">30 Tage</button> · <button class="bw-link" onclick="bwPreset(\'90\')">90 Tage</button> · <button class="bw-link" onclick="bwPreset(\'jahr\')">dieses Jahr</button></div></div>':'';
+  var kurz=tage<=7&&S.n<5?'<div class="bw-card"><div class="bw-leer">Im gewählten Zeitraum gibt es '+(S.n?"nur "+bwN(S.n)+" Bewertung"+(S.n===1?"":"en"):"keine Bewertungen")+'. Für Verlauf und Themen oben im Datumsfilter einen längeren Zeitraum wählen.</div></div>':'';
 
   BW.kontext={von:von,bis:bis,pVon:pVon,pBis:pBis,stores:stores,cur:cur,S:S,P:P,kritik:kritik,lob:lob,label:kontextLabel};
   el.innerHTML=top+'<div class="bw-stores">'+karten+'</div>'+kurz+verlauf+'<div class="bw-g2">'+bereiche+vert+'</div>'+themen+kiBox+liste+quellen;
