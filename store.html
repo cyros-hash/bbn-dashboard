@@ -13,7 +13,11 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <!--
-  bang bang noodles · Store-Übersicht v2.0 · 12.12.2026 (Bang-Bang-Look nach Brand Manual v1.1)
+  bang bang noodles · Store-Übersicht v2.1 · 16.12.2026 (Bang-Bang-Look nach Brand Manual v1.1)
+  v2.1: Google-Bewertungen („Google reviews“) in der Datumskarte unter dem Ø Bonwert – braucht store_api ab v1.9,
+        sonst bleibt die Zeile weg. Zwei Kacheln, immer Mehringdamm und Rosenthaler (in beiden Ansichten beide,
+        Kurosh 16.12.2026); der angeschaute Store ist magenta umrandet. Zahl = neue Bewertungen am gewählten Tag
+        (Erstellt-Datum), darunter Ø Sterne dieser Bewertungen. Bei „heute“ gilt gestern (Import einmal ~7:00).
   v2.0: Ø Bonwert („avg. ticket value“) in der Datumskarte unter den Check-ins – braucht store_api ab v1.8,
         sonst bleibt die Zeile einfach weg. Gezeigt wird der gewählte Tag (bei „heute“ der letzte Tag mit
         Kassendaten, meist gestern), dazu die Veränderung zum gleichen Wochentag der Vorwoche und zum Schnitt
@@ -202,6 +206,15 @@ main.wrap{display:flex;flex-direction:column;gap:20px;padding-top:22px;padding-b
 .bw-hinweis{font-size:13px;color:var(--muted)}
 .bw-k b i{font-style:normal;font-size:.6em;vertical-align:.18em;margin-right:4px}
 @media (max-width:560px){.bw-kacheln{grid-template-columns:1fr 1fr;gap:8px}.bw-k:first-child{grid-column:1/-1}.bw-k{padding:8px 12px}.bw-k b{font-size:22px}}
+.gr{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.gr-kacheln{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gr-k{padding:10px 14px;border-radius:14px;background:var(--bg);display:flex;flex-direction:column;gap:2px;min-width:0}
+.gr-k small{font-size:12px;font-weight:500;color:var(--muted)}
+.gr-k b{font-weight:600;font-style:italic;font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums}
+.gr-k span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gr-k.ich{background:var(--rose);box-shadow:inset 0 0 0 1.5px var(--magenta)}.gr-k.ich b,.gr-k.ich small{color:var(--magenta-text)}
+.gr-k.null b{color:#B5B5B5}
+@media (max-width:560px){.gr-kacheln{grid-template-columns:1fr 1fr;gap:8px}.gr-k{padding:8px 12px}.gr-k b{font-size:22px}}
 /* Login / Meldungen */
 .schirm{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--ink)}
 .login{width:100%;max-width:380px;background:#fff;border-radius:20px;padding:28px 24px;display:flex;flex-direction:column;gap:16px;text-align:center;border-top:6px solid var(--magenta)}
@@ -492,6 +505,24 @@ function bonHtml(d, D) {
   return h;
 }
 
+// ── Google-Bewertungen (ab v2.1): d.gr = { MD: { 'JJJJ-MM-TT': [Anzahl, Summe Sterne] }, RS: {…} } aus store_api ab v1.9 ──
+// Immer beide Stores; gezählt nach Erstellt-Datum. Bei „heute“ gestern, weil Google einmal am Morgen (~7:00) abgerufen wird.
+function grHtml(d, D) {
+  if (!d.gr) return '';                                    // store_api älter als v1.9 → Zeile weglassen
+  var T = D === d.heute ? plusTage(d.heute, -1) : D;
+  var label = D === d.heute ? 'Yesterday · ' + kurz(T) : kurz(T);
+  var h = '<div class="gr" aria-label="Google reviews"><div class="bw-kopf"><b>Google reviews</b><small>new on Google · ' + esc(label) + '</small></div><div class="gr-kacheln">';
+  // Feste Reihenfolge wie der Store-Schalter, auch für Schichtleitungen, die nur ihren eigenen Store öffnen dürfen
+  var namen = { MD: 'Mehringdamm', RS: 'Rosenthaler' };
+  Object.keys(d.gr).sort(function (x, y) { return (x === 'MD' ? 0 : x === 'RS' ? 1 : 2) - (y === 'MD' ? 0 : y === 'RS' ? 1 : 2); }).forEach(function (k) {
+    var s = { kurz: k, name: k === d.store.kurz ? d.store.name : namen[k] || k };
+    var g = d.gr[k][T], n = g ? g[0] : 0, ich = k === d.store.kurz;
+    h += '<div class="gr-k' + (ich ? ' ich' : '') + (n ? '' : ' null') + '"><small>' + esc(s.name) + (ich ? ' · this store' : '') + '</small><b>' + n + '</b><span>' +
+      (n ? 'Ø ' + (g[1] / n).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' ★' : 'no new reviews') + '</span></div>';
+  });
+  return h + '</div><div class="bw-fuss">Counted on the day the review was written · Google reviews arrive every morning around 7:00.</div></div>';
+}
+
 function render() {
   var app = document.getElementById('app');
   if (!S.authBereit) { app.innerHTML = '<div class="schirm"><div class="login"><p>Loading …</p></div></div>'; return; }
@@ -579,7 +610,7 @@ function seiteHtml() {
     if (!tr.length && s !== 'Ad hoc') ciTeile.push(istHeute ? '<span class="ci offen"><i>' + IC.uhr + '</i><b>' + s + '</b>pending</span>'
                                                              : '<span class="ci fehlt"><i>' + IC.ausruf + '</i><b>' + s + '</b>no check-in</span>');
   });
-  h += '<div class="cis"><b>Check-ins</b>' + ciTeile.join('') + '</div>' + bonHtml(d, D) + '</section>';
+  h += '<div class="cis"><b>Check-ins</b>' + ciTeile.join('') + '</div>' + bonHtml(d, D) + grHtml(d, D) + '</section>';
 
   // Für deine Schicht wichtig (gelbe Box, max. eine pro Seite) + Schwarzes Brett (magenta) – teilen sich die Zeile
   var wichtig = offen.slice().sort(sortFn).filter(function (x) { return x.hinweis; });
